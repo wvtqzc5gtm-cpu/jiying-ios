@@ -104,8 +104,6 @@
     { value: 3840, label: '4K', note: '大屏输出' }
   ];
 
-  var EXPORT_PAD = 0.095;
-
   /* ---------------- 基础工具 ---------------- */
 
   function clamp(v, min, max) { return Math.min(max, Math.max(min, v)); }
@@ -653,27 +651,18 @@
 
   /* ---------------- 导出 ---------------- */
 
-  function resolveExportBg(format, bg) {
-    if (format === 'jpeg' && bg === 'transparent') return 'cream';
-    return BACKDROPS[bg] ? bg : 'cream';
-  }
-
+  /**
+   * 成片只保留「相框本体」：画布尺寸 = 相纸尺寸，不再外扩背景衬底与投影。
+   * 长边即所选输出清晰度；PNG 的圆角外侧保持透明，JPG 用相纸底色填平圆角。
+   */
   function computeDims(state, longEdge, format, bg) {
-    var useBg = resolveExportBg(format, bg);
-    var transparent = useBg === 'transparent';
     var hr = getHeightRatio(state);
-    var Wf, W, H;
-    if (transparent) {
-      Wf = longEdge / Math.max(1, hr);
-      W = Math.max(1, Math.round(Wf));
-      H = Math.max(1, Math.round(Wf * hr));
-    } else {
-      var s = longEdge / Math.max(1 + 2 * EXPORT_PAD, hr + 2 * EXPORT_PAD);
-      Wf = s;
-      W = Math.max(1, Math.round(Wf * (1 + 2 * EXPORT_PAD)));
-      H = Math.max(1, Math.round(Wf * (hr + 2 * EXPORT_PAD)));
-    }
-    return { width: W, height: H, Wf: Wf, useBg: useBg, hr: hr, transparent: transparent };
+    var Wf = longEdge / Math.max(1, hr);
+    var W = Math.max(1, Math.round(Wf));
+    Wf = W;
+    var H = Math.max(1, Math.round(Wf * hr));
+    var transparent = format !== 'jpeg';
+    return { width: W, height: H, Wf: Wf, useBg: transparent ? 'transparent' : 'paper', hr: hr, transparent: transparent };
   }
 
   function estimateDims(state, longEdge, format, bg) {
@@ -686,51 +675,21 @@
     var W = d.width;
     var H = d.height;
     var Wf = d.Wf;
-    var useBg = d.useBg;
-    var transparent = d.transparent;
     var canvas = document.createElement('canvas');
     canvas.width = W;
     canvas.height = H;
     var ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('无法创建导出画布');
 
-    var ox = 0;
-    var oy = 0;
-
-    if (!transparent) {
-      var conf = BACKDROPS[useBg] || BACKDROPS.cream;
-      var cx = W * 0.5;
-      var cy = H * 0.42;
-      var rad = Math.max(W, H) * 0.82;
-      var grd = ctx.createRadialGradient(cx, cy, rad * 0.04, cx, cy, rad);
-      grd.addColorStop(0, conf.center);
-      grd.addColorStop(1, conf.edge);
-      ctx.fillStyle = grd;
+    if (!d.transparent) {
+      // JPG 没有透明通道：圆角以外用相纸底色填平，避免白边
+      ctx.fillStyle = (state.frame && state.frame.paper) || '#f7f2e8';
       ctx.fillRect(0, 0, W, H);
-
-      ox = EXPORT_PAD * Wf;
-      oy = EXPORT_PAD * Wf;
-      var hr = d.hr;
-      var f = state.frame;
-
-      // 相纸投影（先画带阴影的纸形，再覆盖真实相框）
-      ctx.save();
-      ctx.shadowColor = conf.shadow;
-      ctx.shadowBlur = Math.max(6, 0.052 * Wf);
-      ctx.shadowOffsetX = 0;
-      ctx.shadowOffsetY = 0.034 * Wf;
-      roundRectPath(ctx, ox, oy, Wf, Wf * hr, Math.max(0, f.radius) * Wf);
-      ctx.fillStyle = f.paper;
-      ctx.fill();
-      ctx.restore();
     }
 
-    ctx.save();
-    ctx.translate(ox, oy);
     drawFrame(ctx, state, Wf);
-    ctx.restore();
 
-    return { canvas: canvas, width: W, height: H, format: format === 'jpeg' ? 'jpeg' : 'png', bg: useBg };
+    return { canvas: canvas, width: W, height: H, format: format === 'jpeg' ? 'jpeg' : 'png', bg: d.useBg };
   }
 
   function exportFrame(state, longEdge, format, bg) {

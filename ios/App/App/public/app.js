@@ -28,7 +28,7 @@
   ];
 
   var FORMAT_OPTIONS = [
-    { id: 'png', ext: 'PNG', name: 'PNG', note: '无损画质 · 支持透明' },
+    { id: 'png', ext: 'PNG', name: 'PNG', note: '无损画质 · 圆角透明' },
     { id: 'jpeg', ext: 'JPG', name: 'JPG', note: '体积更小 · 方便分享' }
   ];
 
@@ -142,7 +142,6 @@
       if (pe.format === 'png' || pe.format === 'jpeg') s.exp.format = pe.format;
       var okRes = JY.RES_OPTIONS.some(function (r) { return r.value === pe.longEdge; });
       if (okRes) s.exp.longEdge = pe.longEdge;
-      if (s.exp.format === 'jpeg' && s.exp.bg === 'transparent') s.exp.bg = 'cream';
     }
   }
 
@@ -402,10 +401,7 @@
 
   function selectBackdrop(id) {
     if (!JY.BACKDROPS[id]) return;
-    if (id === 'transparent' && state.exp.format === 'jpeg') {
-      state.exp.format = 'png';
-      toast('透明背景需要 PNG，已自动切换为 PNG');
-    }
+    // 仅切换预览舞台的衬底，不影响导出成片（成片只含相框本体）
     state.exp.bg = id;
     syncExportUI();
     scheduleSave();
@@ -413,10 +409,6 @@
 
   function selectFormat(format) {
     if (format !== 'png' && format !== 'jpeg') return;
-    if (format === 'jpeg' && state.exp.bg === 'transparent') {
-      state.exp.bg = 'cream';
-      toast('JPG 不支持透明背景，已改为暖沙底色');
-    }
     state.exp.format = format;
     syncExportUI();
     scheduleSave();
@@ -562,8 +554,7 @@
 
     dom.exportDims.textContent = dimText;
     dom.sumDims.textContent = dimText;
-    dom.sumFormat.textContent = exp.format === 'jpeg' ? 'JPG · 高质量' : 'PNG · 无损';
-    dom.sumBg.textContent = JY.BACKDROPS[exp.bg] ? JY.BACKDROPS[exp.bg].label : '暖沙';
+    dom.sumFormat.textContent = exp.format === 'jpeg' ? 'JPG · 高质量' : 'PNG · 透明圆角';
     dom.resHint.textContent = '长边 ' + exp.longEdge + ' px';
     dom.exportBtnMeta.textContent = formatLabel + ' · ' + resLabel;
   }
@@ -962,7 +953,7 @@
     dom.modalTip.textContent = TIP_WEB;
     dom.shareBtn.hidden = true;
     dom.modalInfo.textContent = '正在生成高清成片…';
-    dom.modalPreview.setAttribute('data-bg', state.exp.bg);
+    dom.modalPreview.setAttribute('data-bg', 'transparent');
     dom.modalTitle.textContent = '正在冲洗照片';
   }
 
@@ -1255,7 +1246,6 @@
     dom.exportDims = $('exportDims');
     dom.sumDims = $('sumDims');
     dom.sumFormat = $('sumFormat');
-    dom.sumBg = $('sumBg');
     dom.resHint = $('resHint');
     dom.exportBtn = $('exportBtn');
     dom.exportBtnMeta = $('exportBtnMeta');
