@@ -53,14 +53,16 @@
     { id: 'instant', label: '拍立得' },
     { id: 'film', label: '胶片' },
     { id: 'gallery', label: '画册' },
+    { id: 'material', label: '材质' },
     { id: 'brand', label: '品牌' }
   ];
 
   var PRESET_IDS = [
     'classic', 'wide', 'mini', 'square', 'polaroid',
-    'filmstrip', 'slide', 'warm', 'mono', 'black',
-    'gallery', 'print', 'thin', 'poster',
-    'fujifilm', 'leica', 'nikon', 'canon', 'sony', 'hasselblad', 'ricoh', 'apple'
+    'filmstrip', 'slide', 'warm', 'mono', 'black', 'chrome', 'reala', 'velvia', 'acros', 'contact',
+    'gallery', 'print', 'thin', 'poster', 'canvas',
+    'frosted', 'frostglass', 'ice', 'holo', 'stamp', 'milk',
+    'fujifilm', 'leica', 'nikon', 'canon', 'sony', 'hasselblad', 'ricoh', 'apple', 'lumix', 'olympus', 'pentax'
   ];
 
   var PRESETS = {
@@ -116,6 +118,38 @@
       id: 'black', name: '黑框', en: 'NOIR', group: 'film',
       paper: '#191817', margin: 0.064, top: 0.064, bottom: 0.25, radius: 0.018, grain: 0.26, typeScale: 1, accent: '#e0a13a'
     },
+    chrome: {
+      id: 'chrome', name: '正片印章', en: 'CLASSIC CHROME', group: 'film',
+      paper: '#f7f4ec', margin: 0.062, top: 0.118, bottom: 0.235, radius: 0.012, grain: 0.22, typeScale: 0.96, accent: '#31586f',
+      deco: { badge: { text: 'CLASSIC CHROME', sub: 'FILM SIMULATION', bg: '#2e556c', color: '#f6f1e4' } }
+    },
+    reala: {
+      id: 'reala', name: '瑞拉印章', en: 'REALA ACE', group: 'film',
+      paper: '#f6f3ea', margin: 0.062, top: 0.118, bottom: 0.235, radius: 0.012, grain: 0.2, typeScale: 0.96, accent: '#2f7d5b',
+      deco: { badge: { text: 'REALA ACE', sub: 'FILM SIMULATION', bg: '#2c6e54', color: '#f4f0e2' } }
+    },
+    velvia: {
+      id: 'velvia', name: '维尔维亚', en: 'VELVIA', group: 'film',
+      paper: '#f8f5ef', margin: 0.06, top: 0.118, bottom: 0.245, radius: 0.01, grain: 0.2, typeScale: 0.98, accent: '#b8282e',
+      deco: { badge: { text: 'VELVIA', sub: 'VIVID COLOR', bg: '#b3262d', color: '#fff7ea' } }
+    },
+    acros: {
+      id: 'acros', name: '阿科罗斯', en: 'ACROS', group: 'film',
+      paper: '#171716', margin: 0.066, top: 0.118, bottom: 0.235, radius: 0.008, grain: 0.3, typeScale: 0.96, accent: '#d9d4c8',
+      deco: {
+        badge: { text: 'ACROS', sub: 'MONOCHROME', bg: '#efeade', color: '#171716', subColor: 'rgba(239,234,222,0.62)' },
+        keyline: true, keylineColor: 'rgba(239,234,222,0.22)', keylineInset: 0.028
+      }
+    },
+    contact: {
+      id: 'contact', name: '接触印样', en: 'CONTACT', group: 'film',
+      paper: '#1a1a19', margin: 0.075, top: 0.1, bottom: 0.2, radius: 0.004, grain: 0.18, typeScale: 0.8, accent: '#f0b23e',
+      deco: {
+        edgeCodes: true, edgeColor: 'rgba(240,178,62,0.9)',
+        topLabel: { text: 'LINKS CONTACT SHEET · 36 EXP', color: 'rgba(240,226,200,0.72)' },
+        keyline: true, keylineColor: 'rgba(240,226,200,0.16)', keylineInset: 0.03
+      }
+    },
 
     /* ---------- 画册 ---------- */
     gallery: {
@@ -134,6 +168,47 @@
     poster: {
       id: 'poster', name: '海报', en: 'POSTER', group: 'gallery',
       paper: '#f8f5ee', margin: 0.075, top: 0.11, bottom: 0.33, radius: 0.002, grain: 0.2, typeScale: 1.08, accent: '#db562c'
+    },
+    canvas: {
+      id: 'canvas', name: '油画布', en: 'CANVAS', group: 'gallery',
+      paper: '#efe6d3', margin: 0.06, top: 0.06, bottom: 0.25, radius: 0.01, grain: 0.5, typeScale: 1, accent: '#8a6a3c',
+      deco: { weave: true }
+    },
+
+    /* ---------- 材质（磨砂 / 透明 / 特殊工艺） ---------- */
+    frosted: {
+      id: 'frosted', name: '磨砂白', en: 'FROSTED', group: 'material',
+      paper: '#fbfaf7', alpha: 0.6, margin: 0.066, top: 0.066, bottom: 0.255, radius: 0.032, grain: 0.46, typeScale: 1, accent: '#6f8699',
+      deco: { frostGlow: true, frostTexture: true }
+    },
+    frostglass: {
+      id: 'frostglass', name: '烟熏磨砂', en: 'SMOKE GLASS', group: 'material',
+      paper: '#23272e', alpha: 0.55, inkDark: true, margin: 0.062, top: 0.062, bottom: 0.245, radius: 0.036, grain: 0.16, typeScale: 1, accent: '#9fd8ff',
+      deco: { glass: true, frostTexture: true, glowColor: 'rgba(190,225,255,0.5)' }
+    },
+    ice: {
+      id: 'ice', name: '冰透琉璃', en: 'ICE CLEAR', group: 'material',
+      paper: '#e8f3f7', alpha: 0.36, margin: 0.058, top: 0.058, bottom: 0.235, radius: 0.046, grain: 0.06, typeScale: 1, accent: '#3f93b5',
+      deco: { glass: true, frostGlow: true, glowColor: 'rgba(255,255,255,0.8)' }
+    },
+    holo: {
+      id: 'holo', name: '镭射幻彩', en: 'HOLO', group: 'material',
+      paper: '#f4ecff', margin: 0.06, top: 0.06, bottom: 0.25, radius: 0.03, grain: 0.1, typeScale: 1, accent: '#7a52e8',
+      deco: { holo: true }
+    },
+    stamp: {
+      id: 'stamp', name: '邮票齿孔', en: 'STAMP', group: 'material',
+      paper: '#fffdf8', margin: 0.075, top: 0.08, bottom: 0.175, radius: 0.006, grain: 0.2, typeScale: 0.82, accent: '#c8372d',
+      deco: {
+        perforate: true, perforateRadius: 0.014, perforateGap: 0.048,
+        topLabel: { text: 'LINKS POST · 80', color: 'rgba(50,42,34,0.56)' },
+        keyline: true, keylineColor: 'rgba(40,34,26,0.26)', keylineInset: 0.034
+      }
+    },
+    milk: {
+      id: 'milk', name: '奶霜磨砂', en: 'MILK FROST', group: 'material',
+      paper: '#f6ecdb', alpha: 0.58, margin: 0.07, top: 0.07, bottom: 0.265, radius: 0.04, grain: 0.4, typeScale: 1, accent: '#c98a4b',
+      deco: { frostTexture: true, frostGlow: true, glowColor: 'rgba(255,246,230,0.85)' }
     },
 
     /* ---------- 主流品牌风格 ---------- */
@@ -173,6 +248,24 @@
     apple: {
       id: 'apple', name: '苹果极简', en: 'APPLE', group: 'brand',
       paper: '#ffffff', margin: 0.08, top: 0.08, bottom: 0.235, radius: 0.058, grain: 0.05, typeScale: 0.94, accent: '#0a84ff'
+    },
+    lumix: {
+      id: 'lumix', name: '松下蓝', en: 'LUMIX', group: 'brand',
+      paper: '#17191c', margin: 0.064, top: 0.082, bottom: 0.25, radius: 0.006, grain: 0.22, typeScale: 0.98, accent: '#2a8fd6',
+      deco: {
+        band: { color: '#1f7fc4', height: 0.016, side: 'top' },
+        keyline: true, keylineColor: 'rgba(120,180,230,0.24)', keylineInset: 0.026
+      }
+    },
+    olympus: {
+      id: 'olympus', name: '奥林巴斯', en: 'OLYMPUS', group: 'brand',
+      paper: '#f4f2ed', margin: 0.062, top: 0.062, bottom: 0.265, radius: 0.012, grain: 0.22, typeScale: 1, accent: '#1f6fb2',
+      deco: { band: { color: '#1f6fb2', height: 0.026, text: 'OLYMPUS', textColor: 'rgba(255,255,255,0.92)' } }
+    },
+    pentax: {
+      id: 'pentax', name: '宾得红条', en: 'PENTAX', group: 'brand',
+      paper: '#161616', margin: 0.064, top: 0.082, bottom: 0.245, radius: 0.006, grain: 0.24, typeScale: 1, accent: '#d8262c',
+      deco: { band: { color: '#d8262c', height: 0.02, side: 'top' } }
     }
   };
 
@@ -411,6 +504,239 @@
     ctx.globalAlpha = amount * 0.62;
     ctx.fillStyle = pattern;
     ctx.fillRect(0, 0, g.Wf, g.Hf);
+    ctx.restore();
+  }
+
+  /* ---------------- 特殊材质（磨砂 / 玻璃 / 镭射 / 画布） ---------------- */
+
+  function seededRand(seed) {
+    var s = seed >>> 0;
+    return function () {
+      s = (s * 1664525 + 1013904223) >>> 0;
+      return s / 4294967296;
+    };
+  }
+
+  /** 斜向高光带：用于玻璃 / 镭射材质 */
+  function drawDiagonalBand(ctx, W, H, x, w, alpha, color) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x + w, 0);
+    ctx.lineTo(x + w - H * 0.42, H);
+    ctx.lineTo(x - H * 0.42, H);
+    ctx.closePath();
+    ctx.fillStyle = color || ('rgba(255,255,255,' + alpha + ')');
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawHoloSheen(ctx, g) {
+    var W = g.Wf, H = g.Hf;
+    ctx.save();
+    drawDiagonalBand(ctx, W, H, W * 0.02, W * 0.12, 0.5, 'rgba(255,255,255,0.45)');
+    drawDiagonalBand(ctx, W, H, W * 0.2, W * 0.07, 0.4, 'rgba(255,209,240,0.34)');
+    drawDiagonalBand(ctx, W, H, W * 0.33, W * 0.045, 0.4, 'rgba(255,255,255,0.40)');
+    drawDiagonalBand(ctx, W, H, W * 0.58, W * 0.1, 0.3, 'rgba(196,238,255,0.34)');
+    drawDiagonalBand(ctx, W, H, W * 0.76, W * 0.06, 0.3, 'rgba(255,244,196,0.36)');
+    drawDiagonalBand(ctx, W, H, W * 0.9, W * 0.05, 0.35, 'rgba(255,255,255,0.38)');
+    ctx.restore();
+  }
+
+  function drawGlassSheen(ctx, g, dark) {
+    var W = g.Wf, H = g.Hf;
+    ctx.save();
+    // 斜向反光
+    drawDiagonalBand(ctx, W, H, W * 0.06, W * 0.15, dark ? 0.12 : 0.24);
+    drawDiagonalBand(ctx, W, H, W * 0.27, W * 0.05, dark ? 0.09 : 0.18);
+    drawDiagonalBand(ctx, W, H, W * 0.72, W * 0.035, dark ? 0.07 : 0.14);
+    // 顶部与左侧高光
+    var top = ctx.createLinearGradient(0, 0, 0, 0.02 * W);
+    top.addColorStop(0, 'rgba(255,255,255,' + (dark ? 0.42 : 0.62) + ')');
+    top.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = top;
+    ctx.fillRect(0, 0, W, 0.02 * W);
+    var left = ctx.createLinearGradient(0, 0, 0.014 * W, 0);
+    left.addColorStop(0, 'rgba(255,255,255,' + (dark ? 0.3 : 0.45) + ')');
+    left.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = left;
+    ctx.fillRect(0, 0, 0.014 * W, H);
+    // 底部与右侧压暗，形成玻璃厚度
+    var bottom = ctx.createLinearGradient(0, H, 0, H - 0.022 * W);
+    bottom.addColorStop(0, dark ? 'rgba(0,0,0,0.34)' : 'rgba(30,50,70,0.16)');
+    bottom.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = bottom;
+    ctx.fillRect(0, H - 0.022 * W, W, 0.022 * W);
+    ctx.restore();
+  }
+
+  function drawFrostTexture(ctx, g, dark) {
+    var W = g.Wf, H = g.Hf;
+    var rnd = seededRand(20261226);
+    ctx.save();
+    // 磨砂雾面的漫反射光斑
+    var blobs = 30;
+    for (var i = 0; i < blobs; i++) {
+      var cx = rnd() * W;
+      var cy = rnd() * H;
+      var r = (0.035 + rnd() * 0.11) * W;
+      var a = (dark ? 0.05 : 0.105) + rnd() * (dark ? 0.04 : 0.07);
+      var grd = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+      grd.addColorStop(0, 'rgba(255,255,255,' + a.toFixed(3) + ')');
+      grd.addColorStop(0.65, 'rgba(255,255,255,' + (a * 0.4).toFixed(3) + ')');
+      grd.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = grd;
+      ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+    }
+    // 细密冰晶颗粒
+    var dots = 180;
+    ctx.fillStyle = dark ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.5)';
+    for (var k = 0; k < dots; k++) {
+      var dx = rnd() * W;
+      var dy = rnd() * H;
+      var dr = (0.0008 + rnd() * 0.0022) * W;
+      ctx.beginPath();
+      ctx.arc(dx, dy, dr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawWeave(ctx, g) {
+    var step = Math.max(3, 0.0075 * g.Wf);
+    var lw = Math.max(0.6, 0.0011 * g.Wf);
+    ctx.save();
+    ctx.lineWidth = lw;
+    var i, n, y, x;
+    for (i = 0, n = 0; i <= g.Wf; i += step, n++) {
+      ctx.beginPath();
+      ctx.moveTo(i, 0);
+      ctx.lineTo(i, g.Hf);
+      ctx.strokeStyle = (n % 2 === 0) ? 'rgba(255,255,255,0.14)' : 'rgba(90,62,30,0.10)';
+      ctx.stroke();
+    }
+    for (i = 0, n = 0; i <= g.Hf; i += step, n++) {
+      ctx.beginPath();
+      ctx.moveTo(0, i);
+      ctx.lineTo(g.Wf, i);
+      ctx.strokeStyle = (n % 2 === 0) ? 'rgba(90,62,30,0.10)' : 'rgba(255,255,255,0.14)';
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  /** 照片窗口周围的柔光，让照片像嵌进磨砂玻璃里 */
+  function drawPhotoGlow(ctx, state, g, dark, d) {
+    var Wf = g.Wf;
+    ctx.save();
+    var pad = 0.006 * Wf;
+    ctx.shadowColor = d.glowColor || (dark ? 'rgba(255,255,255,0.32)' : 'rgba(255,255,255,0.85)');
+    ctx.shadowBlur = 0.032 * Wf;
+    ctx.fillStyle = dark ? 'rgba(255,255,255,0.10)' : 'rgba(255,255,255,0.60)';
+    roundRectPath(ctx, g.x - pad, g.y - pad, g.aw + pad * 2, g.ah + pad * 2, g.photoRadius + pad);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  /** 胶片模拟印章（正片 / 瑞拉 / 维尔维亚 / 阿科罗斯） */
+  function drawBadgeDecor(ctx, state, g, dark) {
+    var d = frameDeco(state);
+    var b = d && d.badge;
+    if (!b || !b.text) return;
+    var Wf = g.Wf;
+    var label = String(b.text).toUpperCase();
+    var sub = b.sub ? String(b.sub).toUpperCase() : '';
+    var avail = Wf - 2 * g.x;
+
+    var h = clamp(b.height || 0.038, 0.026, 0.052) * Wf;
+    var padX, tw, subFs, subW, gap, total;
+    function measure() {
+      padX = h * 0.56;
+      ctx.font = fontStr(800, h * 0.46, FONTS.sans, false);
+      tw = ctx.measureText(label).width;
+      subFs = h * 0.24;
+      subW = 0;
+      if (sub) {
+        ctx.font = fontStr(700, subFs, FONTS.mono, false);
+        subW = ctx.measureText(sub).width;
+      }
+      gap = sub ? h * 0.42 : 0;
+      total = padX + tw + padX + (sub ? gap + subW : 0);
+    }
+    measure();
+    var guard = 0;
+    while (total > avail && h > 0.024 * Wf && guard < 24) {
+      h *= 0.94;
+      measure();
+      guard++;
+    }
+    var x0 = g.x;
+    var y0 = Math.max(0.006 * Wf, g.y * 0.5 - h / 2);
+    ctx.save();
+    roundRectPath(ctx, x0, y0, padX + tw + padX, h, h * 0.5);
+    ctx.fillStyle = b.bg || '#22201d';
+    ctx.fill();
+    ctx.fillStyle = b.color || '#f6f1e4';
+    ctx.font = fontStr(800, h * 0.46, FONTS.sans, false);
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, x0 + padX, y0 + h * 0.53);
+    if (sub) {
+      ctx.font = fontStr(700, subFs, FONTS.mono, false);
+      ctx.fillStyle = b.subColor || (dark ? 'rgba(244,239,228,0.6)' : 'rgba(30,27,24,0.55)');
+      ctx.fillText(sub, x0 + padX + tw + gap, y0 + h * 0.55);
+    }
+    ctx.restore();
+  }
+
+  /** 接触印样边缘的片号与刻度 */
+  function drawEdgeCodes(ctx, state, g, dark) {
+    var d = frameDeco(state);
+    if (!d || !d.edgeCodes) return;
+    var Wf = g.Wf;
+    var codes = d.codes || ['12', '12A', '13', '13A', '14'];
+    var fs = clamp(0.017 * Wf, 7, 0.02 * Wf);
+    var color = d.edgeColor || 'rgba(240,178,62,0.9)';
+    ctx.save();
+    ctx.font = fontStr(700, fs, FONTS.mono, false);
+    ctx.fillStyle = color;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    for (var i = 0; i < codes.length; i++) {
+      var cy = g.y + g.ah * (0.1 + (i / (codes.length - 1)) * 0.8);
+      ctx.fillText(codes[i], Wf - g.m * Wf * 0.74, cy);
+      // 对应的小刻度
+      ctx.fillRect(Wf - g.m * Wf * 0.96, cy - Math.max(0.6, fs * 0.06), g.m * Wf * 0.16, Math.max(1, fs * 0.12));
+    }
+    ctx.textAlign = 'left';
+    ctx.fillStyle = dark ? 'rgba(240,226,200,0.5)' : 'rgba(30,27,24,0.5)';
+    ctx.font = fontStr(700, fs * 0.82, FONTS.mono, false);
+    ctx.fillText(d.bottomLabel || 'LINKS · 400 · SAFETY FILM', g.x, g.Hf - Math.max(fs * 1.4, g.b * Wf * 0.2));
+    ctx.restore();
+  }
+
+  /** 邮票齿孔：沿四边打孔（透明镂空） */
+  function drawPerforation(ctx, g, d) {
+    var r = clamp(d.perforateRadius || 0.014, 0.009, 0.02) * g.Wf;
+    var gap = clamp(d.perforateGap || 0.048, 0.03, 0.08) * g.Wf;
+    ctx.save();
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.fillStyle = '#000';
+    var nx = Math.max(1, Math.round(g.Wf / gap));
+    var ny = Math.max(1, Math.round(g.Hf / gap));
+    var ix = g.Wf / nx;
+    var iy = g.Hf / ny;
+    var i;
+    for (i = 0; i <= nx; i++) {
+      var x = i * ix;
+      ctx.beginPath(); ctx.arc(x, 0, r, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(x, g.Hf, r, 0, Math.PI * 2); ctx.fill();
+    }
+    for (i = 0; i <= ny; i++) {
+      var y = i * iy;
+      ctx.beginPath(); ctx.arc(0, y, r, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(g.Wf, y, r, 0, Math.PI * 2); ctx.fill();
+    }
     ctx.restore();
   }
 
@@ -816,6 +1142,12 @@
       ctx.fillText(String(d.topLabel.text).toUpperCase(), tx, g.y * 0.5);
       ctx.restore();
     }
+
+    // 胶片模拟印章（顶部留白里的胶囊标签）
+    drawBadgeDecor(ctx, state, g, dark);
+
+    // 接触印样片号与刻度
+    drawEdgeCodes(ctx, state, g, dark);
   }
 
   function drawPhotoRing(ctx, state, g) {
@@ -834,15 +1166,31 @@
     var g = getGeometry(state, Wf);
     var f = state.frame;
     var paper = f.paper || '#f7f2e8';
-    var dark = luminance(paper) < 0.42;
+    var deco = frameDeco(state) || {};
+    var paperAlpha = (typeof f.alpha === 'number' && isFinite(f.alpha)) ? clamp(f.alpha, 0.15, 1) : 1;
+    var translucent = paperAlpha < 0.985;
+    var dark = f.inkDark === true || luminance(paper) < 0.42;
 
     ctx.save();
     roundRectPath(ctx, 0, 0, g.Wf, g.Hf, g.frameRadius);
     ctx.save();
     ctx.clip();
 
-    // 相纸底色
-    ctx.fillStyle = paper;
+    // 相纸底色（磨砂 / 透明材质使用半透明相纸）
+    ctx.save();
+    ctx.globalAlpha = paperAlpha;
+    if (deco.holo) {
+      var holo = ctx.createLinearGradient(0, 0, g.Wf, g.Hf);
+      holo.addColorStop(0, '#f9e6f2');
+      holo.addColorStop(0.2, '#e4ecff');
+      holo.addColorStop(0.4, '#dcf7f0');
+      holo.addColorStop(0.6, '#fff3d2');
+      holo.addColorStop(0.8, '#ffe2e8');
+      holo.addColorStop(1, '#e9e0ff');
+      ctx.fillStyle = holo;
+    } else {
+      ctx.fillStyle = paper;
+    }
     ctx.fillRect(0, 0, g.Wf, g.Hf);
 
     // 柔和的光泽
@@ -858,12 +1206,22 @@
     }
     ctx.fillStyle = sheen;
     ctx.fillRect(0, 0, g.Wf, g.Hf);
+    ctx.restore();
+
+    // 材质效果：玻璃反光 / 镭射幻彩 / 磨砂雾面 / 画布织纹
+    if (deco.glass) drawGlassSheen(ctx, g, dark);
+    if (deco.holo) drawHoloSheen(ctx, g);
+    if (deco.frostTexture) drawFrostTexture(ctx, g, dark);
+    if (deco.weave) drawWeave(ctx, g);
 
     // 相纸颗粒
-    drawPaperGrain(ctx, g, f.grain);
+    drawPaperGrain(ctx, g, f.grain * (translucent ? 0.8 : 1));
 
-    // 相纸装饰（色带 / 齿孔 / 细线 / 顶部微缩字）
+    // 相纸装饰（色带 / 齿孔 / 细线 / 顶部微缩字 / 印章 / 片号）
     drawPaperDecor(ctx, state, g, dark);
+
+    // 磨砂材质：照片窗口周围的一圈柔光
+    if (deco.frostGlow) drawPhotoGlow(ctx, state, g, dark, deco);
 
     // 照片窗口
     ctx.save();
@@ -885,7 +1243,7 @@
     ctx.restore();
 
     // 照片边线
-    if (g.photoRadius > 0.003 * g.Wf) {
+    if (g.photoRadius > 0.003 * g.Wf || translucent) {
       ctx.save();
       roundRectPath(ctx, g.x, g.y, g.aw, g.ah, g.photoRadius);
       ctx.lineWidth = Math.max(1, 0.0012 * g.Wf);
@@ -914,11 +1272,15 @@
 
     // 纸边高光与描边
     ctx.save();
+    ctx.globalAlpha = Math.max(paperAlpha, 0.55);
     roundRectPath(ctx, 0.5, 0.5, g.Wf - 1, g.Hf - 1, g.frameRadius);
     ctx.lineWidth = Math.max(1, 0.0015 * g.Wf);
-    ctx.strokeStyle = dark ? 'rgba(255,255,255,0.08)' : 'rgba(60,40,15,0.10)';
+    ctx.strokeStyle = dark ? 'rgba(255,255,255,0.22)' : 'rgba(60,40,15,0.12)';
     ctx.stroke();
     ctx.restore();
+
+    // 邮票齿孔：真正把边缘打穿（PNG 透明，JPG 露出衬底）
+    if (deco.perforate) drawPerforation(ctx, g, deco);
 
     ctx.restore();
     return g;
@@ -957,8 +1319,14 @@
     if (!ctx) throw new Error('无法创建导出画布');
 
     if (!d.transparent) {
-      // JPG 没有透明通道：圆角以外用相纸底色填平，避免白边
-      ctx.fillStyle = (state.frame && state.frame.paper) || '#f7f2e8';
+      // JPG 没有透明通道：不透明相纸用相纸底色填平圆角；
+      // 磨砂/透明/齿孔/镭射材质用浅色衬底垫在下面，让透出来的效果依然成立。
+      var f = state.frame || {};
+      var deco = frameDeco(state) || {};
+      var a = (typeof f.alpha === 'number' && isFinite(f.alpha)) ? f.alpha : 1;
+      var mat = (f.paper || '#f7f2e8');
+      if (deco.perforate || deco.holo || a < 0.985) mat = '#e9e3d7';
+      ctx.fillStyle = mat;
       ctx.fillRect(0, 0, W, H);
     }
 

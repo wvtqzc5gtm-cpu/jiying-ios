@@ -56,6 +56,22 @@
   var exportSeq = 0;
   var installPrompt = null;
   var presetFilter = 'all';
+  var TAB_ORDER = ['frame', 'watermark', 'export', 'saved'];
+
+  /* 自动存档（IndexedDB）相关状态 */
+  var DRAFT_DB = 'links-drafts';
+  var DRAFT_STORE_META = 'meta';
+  var DRAFT_STORE_FILE = 'files';
+  var DRAFT_MAX = 12;
+  var draftDbPromise = null;
+  var draftDbOk = null;          // null 未检测 / true 可用 / false 不可用
+  var autoSaveOn = true;
+  var draftTimer = 0;
+  var draftSaving = false;
+  var draftQueued = false;
+  var draftRestoring = false;
+  var draftLastSavedAt = 0;
+  var draftMetas = [];
 
   /* ======================================================================
      状态与偏好
@@ -78,11 +94,14 @@
 
   function frameFromPreset(id) {
     var p = JY.PRESETS[id] || JY.PRESETS.classic;
-    return {
+    var frame = {
       preset: p.id, paper: p.paper, margin: p.margin, top: p.top, bottom: p.bottom,
       radius: p.radius, grain: p.grain, typeScale: p.typeScale,
       accent: p.accent || JY.DEFAULT_ACCENT, deco: cloneDeco(p.deco)
     };
+    if (typeof p.alpha === 'number') frame.alpha = p.alpha;
+    if (p.inkDark) frame.inkDark = true;
+    return frame;
   }
 
   function freshState() {
@@ -132,6 +151,8 @@
         if (isNum(pf.grain)) s.frame.grain = clampNum(pf.grain, 0, 1);
         if (isNum(pf.typeScale)) s.frame.typeScale = clampNum(pf.typeScale, 0.6, 1.2);
         if (isHexColor(pf.accent)) s.frame.accent = pf.accent.toLowerCase();
+        if (isNum(pf.alpha)) s.frame.alpha = clampNum(pf.alpha, 0.15, 1);
+        if (pf.inkDark === true) s.frame.inkDark = true;
         if (pf.deco && typeof pf.deco === 'object') s.frame.deco = cloneDeco(pf.deco);
       }
     }
@@ -168,17 +189,20 @@
             preset: state.frame.preset, paper: state.frame.paper, margin: state.frame.margin,
             top: state.frame.top, bottom: state.frame.bottom, radius: state.frame.radius,
             grain: state.frame.grain, typeScale: state.frame.typeScale,
-            accent: state.frame.accent, deco: state.frame.deco
+            accent: state.frame.accent, alpha: state.frame.alpha, inkDark: state.frame.inkDark,
+            deco: state.frame.deco
           },
           crop: { ratio: state.crop.ratio },
           wm: {
             style: state.wm.style, align: state.wm.align, size: state.wm.size, ink: state.wm.ink,
             titleFont: state.wm.titleFont, specFont: state.wm.specFont
           },
-          exp: { bg: state.exp.bg, format: state.exp.format, longEdge: state.exp.longEdge }
+          exp: { bg: state.exp.bg, format: state.exp.format, longEdge: state.exp.longEdge },
+          autoSave: autoSaveOn
         };
         window.localStorage.setItem(PREF_KEY, JSON.stringify(data));
       } catch (err) { /* 无痕模式或存储空间不足时忽略 */ }
+      scheduleDraftSave();
     }, 220);
   }
 
@@ -229,17 +253,32 @@
      动态界面构建
      ====================================================================== */
 
+  function hexToRgbTuple(hex) {
+    var h = String(hex || '#000000').replace('#', '');
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    var n = parseInt(h, 16);
+    if (!isFinite(n)) return [0, 0, 0];
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+
   function presetThumbStyle(p) {
     var m = (p.margin * 170).toFixed(1);
     var t = ((p.top != null ? p.top : p.margin) * 170).toFixed(1);
     var b = (p.bottom * 138).toFixed(1);
     var pr = Math.max(1, Math.round(p.radius * 120));
     var style = '--paper:' + p.paper + ';--m:' + m + '%;--t:' + t + '%;--b:' + b + '%;--pr:' + pr + 'px;--accent:' + (p.accent || JY.DEFAULT_ACCENT);
+    if (typeof p.alpha === 'number' && p.alpha < 0.985) {
+      var c = hexToRgbTuple(p.paper);
+      style += ';--paper-a:rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + p.alpha + ')';
+    } else {
+      style += ';--paper-a:' + p.paper;
+    }
     var d = p.deco || {};
     if (d.band && d.band.color) {
       var bh = clampNum(d.band.height || 0.035, 0.004, 0.06) * 100 / 1.12;
       style += ';--band-c:' + d.band.color + ';--band-h:' + bh.toFixed(2) + '%';
     }
+    if (d.badge && d.badge.bg) style += ';--badge-c:' + d.badge.bg + ';--badge-t:' + (d.badge.text.length * 2.4 + 16).toFixed(0) + 'px';
     return style;
   }
 
@@ -250,6 +289,14 @@
     if (d.sprocket) attrs += ' data-deco="sprocket"';
     if (d.ring) attrs += ' data-ring="1"';
     if (d.keyline) attrs += ' data-keyline="1"';
+    if (d.badge) attrs += ' data-badge="1"';
+    if (d.perforate) attrs += ' data-stamp="1"';
+    if (d.holo) attrs += ' data-holo="1"';
+    if (d.weave) attrs += ' data-weave="1"';
+    if (d.edgeCodes) attrs += ' data-contact="1"';
+    if (typeof p.alpha === 'number' && p.alpha < 0.985) attrs += ' data-alpha="1"';
+    if (d.frostGlow || d.frostTexture) attrs += ' data-frost="' + (p.alpha && p.alpha < 0.985 ? '2' : '1') + '"';
+    if (d.glass) attrs += ' data-glass="1"';
     return attrs;
   }
 
@@ -858,7 +905,8 @@
         img: dec.img, width: dec.w, height: dec.h,
         origW: dec.origW, origH: dec.origH,
         name: opts.name || file.name || '未命名照片',
-        size: file.size || 0, url: url, exifCount: 0
+        size: file.size || 0, url: url, exifCount: 0,
+        file: file, draftId: opts.draftId || null, draftStored: !!opts.draftId
       };
 
       resetView(false);
@@ -866,6 +914,7 @@
       var count = countExifFields(info);
       state.photo.exifCount = count;
       resetWatermarkForExif(info);
+      if (opts.snapshot) applySnapshot(state, opts.snapshot);
 
       showPhotoUI();
       syncZoomUI();
@@ -874,6 +923,8 @@
       syncFrameUI();
       updateExifNote(info, count, true);
       requestRender();
+      updateDraftNowUI();
+      if (currentTab === 'saved') renderDraftPanel();
 
       if (firstLoad && !opts.keepTab) activateTab('frame');
 
@@ -913,6 +964,7 @@
      ====================================================================== */
 
   function requestRender() {
+    scheduleDraftSave();
     if (renderQueued) return;
     renderQueued = true;
     window.requestAnimationFrame(function () {
@@ -1073,16 +1125,30 @@
   }
 
   var TIP_WEB = '所有处理都在本机完成。手机上也可以长按图片保存到相册。';
-  var TIP_NATIVE = '点「保存到相册」后选择「存储图像」即可写入相册，也可以发送给其他 App。';
+  var TIP_NATIVE = '成片已直接写入系统相册「最近项目」，不需要再点其他按钮。';
+  var TIP_NATIVE_SHARE = '点「保存到相册」后，在系统面板选择「存储图像」即可写入相册。';
 
   /** 仅在 Capacitor 原生容器里返回桥对象；普通浏览器返回 null。 */
   function getNativeBridge() {
     var b = window.JYNative;
     try {
-      return b && typeof b.isNative === 'function' && b.isNative() && typeof b.saveAndShare === 'function' ? b : null;
+      if (!b || typeof b.isNative !== 'function' || !b.isNative()) return null;
+      if (typeof b.saveToAlbum === 'function' || typeof b.saveAndShare === 'function') return b;
+      return null;
     } catch (err) {
       return null;
     }
+  }
+
+  function nativeSaveErrorText(err) {
+    var msg = String((err && (err.message || err)) || '');
+    if (/PERMISSION|权限|denied/i.test(msg)) {
+      return '没有相册写入权限：请到 设置 → LINKS → 照片，允许「添加照片」后再试。';
+    }
+    if (/unimplemented|not implemented|not available/i.test(msg)) {
+      return '当前版本不支持直接保存，请改用系统面板保存。';
+    }
+    return '直接保存没有成功，请点「保存到相册」再试一次，或检查存储空间。';
   }
 
   function blobToBase64(blob) {
@@ -1135,13 +1201,20 @@
         dom.exportImg.hidden = false;
         dom.modalLoading.hidden = true;
         dom.modalTitle.textContent = '照片冲洗完成';
-        dom.modalInfo.textContent = formatInt(result.width) + ' × ' + formatInt(result.height) + ' px  ·  ' +
+        var baseInfo = formatInt(result.width) + ' × ' + formatInt(result.height) + ' px  ·  ' +
           formatBytes(result.blob.size) + '  ·  ' + (result.format === 'jpeg' ? 'JPG' : 'PNG');
+        dom.modalInfo.textContent = baseInfo;
         var nativeBridge = getNativeBridge();
         dom.downloadBtn.disabled = false;
         dom.downloadBtnLabel.textContent = nativeBridge ? '保存到相册' : '保存图片';
         dom.modalTip.textContent = nativeBridge ? TIP_NATIVE : TIP_WEB;
         dom.shareBtn.hidden = nativeBridge ? true : !canShareCurrent();
+        if (nativeBridge && typeof nativeBridge.saveToAlbum === 'function') {
+          // 原生 App：冲洗完成后直接写入系统相册，不弹系统分享面板
+          autoSaveExportToAlbum(nativeBridge, seq, baseInfo);
+        } else if (nativeBridge) {
+          dom.modalTip.textContent = TIP_NATIVE_SHARE;
+        }
       }).catch(function (err) {
         if (seq !== exportSeq) return;
         if (window.console && console.warn) console.warn('[LINKS] 导出失败：', err);
@@ -1158,7 +1231,45 @@
 
   var nativeSaving = false;
 
-  /** iOS / Android 原生容器：写入缓存后调起系统分享面板，用户选「存储图像」即可进相册。 */
+  /** 原生 App 导出完成后：直接写入系统相册（PHPhotoLibrary），无需跳转系统保存面板。 */
+  function autoSaveExportToAlbum(bridge, seq, baseInfo) {
+    if (!currentExport) return;
+    var exp = currentExport;
+    dom.downloadBtn.disabled = true;
+    dom.downloadBtnLabel.textContent = '正在保存到相册…';
+    dom.modalTitle.textContent = '正在保存到相册';
+    dom.modalTip.textContent = '正在直接写入系统相册，无需其他操作…';
+    dom.shareBtn.hidden = true;
+    blobToBase64(exp.blob).then(function (base64) {
+      return bridge.saveToAlbum({ filename: exp.filename, base64: base64 });
+    }).then(function () {
+      if (seq !== exportSeq || exp !== currentExport) return;
+      dom.modalTitle.textContent = '已保存到相册';
+      dom.modalInfo.textContent = baseInfo + '  ·  已存入相册';
+      dom.downloadBtn.disabled = false;
+      dom.downloadBtnLabel.textContent = '再保存一次';
+      dom.modalTip.textContent = TIP_NATIVE;
+      dom.shareBtn.hidden = true;
+      toast('已直接保存到系统相册');
+    }).catch(function (err) {
+      if (window.console && console.warn) console.warn('[LINKS] 直接保存到相册失败：', err);
+      if (seq !== exportSeq || exp !== currentExport) return;
+      var msg = String((err && (err.message || err)) || '');
+      dom.modalTitle.textContent = '照片冲洗完成';
+      dom.modalInfo.textContent = baseInfo;
+      dom.downloadBtn.disabled = false;
+      dom.downloadBtnLabel.textContent = '保存到相册';
+      dom.shareBtn.hidden = true;
+      if (/unimplemented|not implemented|not available/i.test(msg) && typeof bridge.saveAndShare === 'function') {
+        dom.modalTip.textContent = TIP_NATIVE_SHARE;
+        return;
+      }
+      dom.modalTip.textContent = nativeSaveErrorText(err);
+      errorToast(nativeSaveErrorText(err), 4600);
+    });
+  }
+
+  /** 旧版原生桥（没有直接保存插件）：写缓存后调起系统分享面板，用户选「存储图像」写入相册。 */
   function saveCurrentNative(bridge) {
     if (!currentExport || nativeSaving) return;
     nativeSaving = true;
@@ -1170,10 +1281,15 @@
     }).then(function (res) {
       dom.downloadBtnLabel.textContent = '保存到相册';
       if (res && res.cancelled) toast('已取消，成片还在');
+      else if (res && res.saved) {
+        dom.modalTitle.textContent = '已保存到相册';
+        dom.modalTip.textContent = TIP_NATIVE;
+        dom.downloadBtnLabel.textContent = '再保存一次';
+      }
     }).catch(function (err) {
       if (window.console && console.warn) console.warn('[LINKS] 保存到相册失败：', err);
       dom.downloadBtnLabel.textContent = '保存到相册';
-      errorToast('没有保存成功，请再试一次，或改用 2K 清晰度。', 3800);
+      errorToast(nativeSaveErrorText(err), 3800);
     }).then(function () {
       nativeSaving = false;
       dom.downloadBtn.disabled = false;
@@ -1183,7 +1299,35 @@
   function downloadCurrent() {
     if (!currentExport) return;
     var bridge = getNativeBridge();
-    if (bridge) { saveCurrentNative(bridge); return; }
+    if (bridge) {
+      if (typeof bridge.saveToAlbum === 'function') {
+        if (nativeSaving) return;
+        nativeSaving = true;
+        var exp = currentExport;
+        dom.downloadBtn.disabled = true;
+        dom.downloadBtnLabel.textContent = '正在保存到相册…';
+        blobToBase64(exp.blob).then(function (base64) {
+          return bridge.saveToAlbum({ filename: exp.filename, base64: base64 });
+        }).then(function () {
+          dom.downloadBtnLabel.textContent = '再保存一次';
+          dom.modalTitle.textContent = '已保存到相册';
+          dom.modalTip.textContent = TIP_NATIVE;
+          dom.modalInfo.textContent = dom.modalInfo.textContent.replace(/\s*·\s*已存入相册$/, '') + '  ·  已存入相册';
+          toast('已保存到系统相册');
+        }).catch(function (err) {
+          if (window.console && console.warn) console.warn('[LINKS] 保存到相册失败：', err);
+          dom.downloadBtnLabel.textContent = '保存到相册';
+          dom.modalTip.textContent = nativeSaveErrorText(err);
+          errorToast(nativeSaveErrorText(err), 4600);
+        }).then(function () {
+          nativeSaving = false;
+          dom.downloadBtn.disabled = false;
+        });
+        return;
+      }
+      saveCurrentNative(bridge);
+      return;
+    }
     var a = document.createElement('a');
     a.href = currentExport.url;
     a.download = currentExport.filename;
@@ -1198,7 +1342,7 @@
   function shareCurrent() {
     if (!currentExport) return;
     var bridge = getNativeBridge();
-    if (bridge) { saveCurrentNative(bridge); return; }
+    if (bridge) { downloadCurrent(); return; }
     var file = makeShareFile();
     if (!file || !navigator.canShare || !canShareCurrent()) {
       toast('当前浏览器不支持分享文件，请先保存图片');
@@ -1215,8 +1359,17 @@
      标签页
      ====================================================================== */
 
-  function activateTab(name) {
-    if (['frame', 'watermark', 'export'].indexOf(name) === -1) return;
+  function activateTab(name, opts) {
+    if (TAB_ORDER.indexOf(name) === -1) return;
+    var prev = currentTab;
+    var dir = opts && opts.dir;
+    if (!dir && prev && prev !== name) {
+      dir = TAB_ORDER.indexOf(name) > TAB_ORDER.indexOf(prev) ? 'next' : 'prev';
+    }
+    if (prev === name && currentTab === name) {
+      // 重复点击当前标签不重播动画
+      dir = null;
+    }
     currentTab = name;
     $$('.tab', dom.tabs).forEach(function (btn) {
       var active = btn.getAttribute('data-tab') === name;
@@ -1225,9 +1378,83 @@
       btn.tabIndex = active ? 0 : -1;
     });
     $$('.tab-panel', dom.tabScroll).forEach(function (panel) {
-      panel.classList.toggle('is-active', panel.getAttribute('data-panel') === name);
+      var on = panel.getAttribute('data-panel') === name;
+      panel.classList.toggle('is-active', on);
+      panel.classList.remove('from-left', 'from-right');
+      if (on && dir) panel.classList.add(dir === 'next' ? 'from-right' : 'from-left');
     });
     dom.tabScroll.scrollTop = 0;
+    dom.tabScroll.scrollLeft = 0;
+    if (name === 'saved') renderDraftPanel();
+  }
+
+  /* ---------------- 标签页左右滑动切换 ---------------- */
+
+  var tabSwipe = null;
+
+  function activeTabPanel() {
+    return dom.tabScroll ? dom.tabScroll.querySelector('.tab-panel.is-active') : null;
+  }
+
+  function onTabSwipeDown(e) {
+    if (modalOpen) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    var t = e.target;
+    if (t && t.closest && t.closest('input, textarea, select, .range, .switch')) return;
+    if (tabSwipe) return;
+    tabSwipe = {
+      id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0,
+      active: false, panel: activeTabPanel()
+    };
+  }
+
+  function onTabSwipeMove(e) {
+    var sw = tabSwipe;
+    if (!sw || e.pointerId !== sw.id) return;
+    var dx = e.clientX - sw.x;
+    var dy = e.clientY - sw.y;
+    if (!sw.active) {
+      if (Math.abs(dx) < 12) return;
+      if (Math.abs(dx) < Math.abs(dy) * 1.35) {
+        tabSwipe = null;
+        return;
+      }
+      // 已经在第一页继续向右滑 / 最后一页继续向左滑：只做轻微回弹
+      sw.active = true;
+      if (sw.panel) sw.panel.classList.add('is-swiping');
+    }
+    sw.dx = dx;
+    sw.dy = dy;
+    if (sw.panel) {
+      var idx = TAB_ORDER.indexOf(currentTab);
+      var blocked = (dx > 0 && idx === 0) || (dx < 0 && idx === TAB_ORDER.length - 1);
+      var shift = dx * (blocked ? 0.08 : 0.24);
+      sw.panel.style.transform = 'translateX(' + shift.toFixed(1) + 'px)';
+      sw.panel.style.opacity = String(Math.max(0.55, 1 - Math.abs(shift) / 300));
+    }
+  }
+
+  function onTabSwipeUp(e) {
+    var sw = tabSwipe;
+    if (!sw || (e && e.pointerId !== undefined && e.pointerId !== sw.id)) return;
+    tabSwipe = null;
+    if (!sw.active) return;
+    var panel = sw.panel;
+    if (panel) {
+      panel.classList.remove('is-swiping');
+      panel.style.transform = '';
+      panel.style.opacity = '';
+    }
+    // 滑动过程中松手不要误触卡片 / 按钮
+    var swallow = function (ev) { ev.preventDefault(); ev.stopPropagation(); };
+    dom.tabScroll.addEventListener('click', swallow, true);
+    setTimeout(function () { dom.tabScroll.removeEventListener('click', swallow, true); }, 70);
+    var threshold = Math.min(72, Math.max(46, (dom.tabScroll.clientWidth || 360) * 0.14));
+    if (Math.abs(sw.dx) < threshold) return;
+    var idx = TAB_ORDER.indexOf(currentTab);
+    var next = sw.dx < 0 ? idx + 1 : idx - 1;
+    if (next < 0 || next >= TAB_ORDER.length) return;
+    activateTab(TAB_ORDER[next], { dir: sw.dx < 0 ? 'next' : 'prev' });
   }
 
   /* ======================================================================
@@ -1269,39 +1496,43 @@
   }
 
   /* ======================================================================
-     移动端底部面板：拖动收起 / 展开（上方预览随面板高度实时放大缩小）
+     移动端底部面板：三档吸附（收起 / 默认 / 面板到顶）
+     - 向下拖：收起只看预览
+     - 向上拖到顶：面板滑到最上方，只保留顶部品牌栏，露出最多设置
+     - 上方预览随面板高度实时放大缩小
      ====================================================================== */
 
   var SHEET_MQ = '(max-width: 900px) and (min-height: 541px)';
   var SHEET_PEEK = 54;
   var sheetDrag = null;
-  var sheetCollapsed = false;
+  var sheetMode = 'split'; // 'split' 默认 | 'full' 面板到顶 | 'peek' 只看预览
   var sheetAnimatingTimer = 0;
-  var safeBottomProbe = null;
+  var safeProbe = null;
 
   function isSheetLayout() {
     return !!(window.matchMedia && window.matchMedia(SHEET_MQ).matches);
   }
 
-  function safeBottomInset() {
-    if (!safeBottomProbe) {
-      safeBottomProbe = document.createElement('div');
-      safeBottomProbe.setAttribute('aria-hidden', 'true');
-      safeBottomProbe.style.cssText = 'position:fixed;left:0;bottom:0;width:1px;height:0;padding-bottom:env(safe-area-inset-bottom);visibility:hidden;pointer-events:none;';
-      document.body.appendChild(safeBottomProbe);
+  function safeInset(side) {
+    if (!safeProbe) {
+      safeProbe = document.createElement('div');
+      safeProbe.setAttribute('aria-hidden', 'true');
+      safeProbe.style.cssText = 'position:fixed;left:0;bottom:0;width:1px;height:0;visibility:hidden;pointer-events:none;padding-bottom:env(safe-area-inset-bottom);padding-top:env(safe-area-inset-top);';
+      document.body.appendChild(safeProbe);
     }
-    var v = parseFloat(window.getComputedStyle(safeBottomProbe).paddingBottom);
+    var v = parseFloat(window.getComputedStyle(safeProbe)['padding' + (side === 'top' ? 'Top' : 'Bottom')]);
     return isFinite(v) ? v : 0;
   }
 
   function sheetBounds() {
     var H = dom.app.clientHeight || window.innerHeight || 0;
-    var peek = SHEET_PEEK + safeBottomInset();
+    var peek = SHEET_PEEK + safeInset('bottom');
+    var full = Math.max(46, 50 + safeInset('top')); // 面板到顶时预览只剩一条顶部栏
     var base = H * (dom.app.classList.contains('is-portrait') ? 0.55 : 0.48);
     base = Math.min(540, Math.max(326, base));
-    var max = Math.max(base, H - peek);
-    var min = Math.min(base, Math.max(220, H * 0.30));
-    return { H: H, peek: peek, base: base, max: max, min: min };
+    var max = Math.max(base + 40, H - peek);
+    base = Math.min(base, max - 60);
+    return { H: H, peek: peek, base: base, max: max, full: full };
   }
 
   function sheetFade(stageH, b) {
@@ -1312,9 +1543,10 @@
     return Math.max(0, Math.min(1, f));
   }
 
-  function setSheetCollapsed(collapse, animate) {
+  function setSheetMode(mode, animate) {
     if (!isSheetLayout()) return;
-    sheetCollapsed = !!collapse;
+    if (mode !== 'full' && mode !== 'peek') mode = 'split';
+    sheetMode = mode;
     clearTimeout(sheetAnimatingTimer);
     dom.app.classList.remove('is-sheet-dragging', 'is-sheet-compact');
     if (animate) {
@@ -1324,25 +1556,32 @@
       }, 340);
     }
     dom.stage.style.height = '';
-    dom.app.classList.toggle('is-sheet-collapsed', sheetCollapsed);
-    dom.app.classList.toggle('is-sheet-compact', sheetCollapsed);
-    dom.panel.style.setProperty('--sheet-fade', sheetCollapsed ? '0' : '1');
-    if (dom.sheetHandle) dom.sheetHandle.setAttribute('aria-valuenow', sheetCollapsed ? '100' : '0');
+    dom.panel.style.removeProperty('--sheet-fade');
+    dom.panel.style.marginTop = '';
+    dom.app.classList.toggle('is-sheet-peek', sheetMode === 'peek');
+    dom.app.classList.toggle('is-sheet-full', sheetMode === 'full');
+    if (sheetMode === 'peek') dom.panel.style.setProperty('--sheet-fade', '0');
+    if (dom.sheetHandle) {
+      dom.sheetHandle.setAttribute('aria-valuenow', sheetMode === 'peek' ? '100' : sheetMode === 'full' ? '55' : '0');
+      var hint = dom.sheetHandle.querySelector('.sheet-peek-label');
+      if (hint) hint.textContent = sheetMode === 'full' ? '' : sheetMode === 'peek' ? '上滑展开编辑' : '上滑看更多设置';
+    }
   }
 
   function syncSheetLayout() {
     if (!isSheetLayout()) {
       sheetDrag = null;
-      sheetCollapsed = false;
-      dom.app.classList.remove('is-sheet-collapsed', 'is-sheet-dragging', 'is-sheet-animating', 'is-sheet-compact');
+      sheetMode = 'split';
+      dom.app.classList.remove('is-sheet-peek', 'is-sheet-full', 'is-sheet-dragging', 'is-sheet-animating', 'is-sheet-compact');
       dom.stage.style.height = '';
       dom.panel.style.removeProperty('--sheet-fade');
+      dom.panel.style.marginTop = '';
       if (dom.sheetHandle) dom.sheetHandle.setAttribute('aria-valuenow', '0');
       return;
     }
-    if (sheetCollapsed) {
-      dom.app.classList.add('is-sheet-collapsed', 'is-sheet-compact');
-      dom.panel.style.setProperty('--sheet-fade', '0');
+    if (sheetMode !== 'split') {
+      dom.app.classList.toggle('is-sheet-peek', sheetMode === 'peek');
+      dom.app.classList.toggle('is-sheet-full', sheetMode === 'full');
     }
   }
 
@@ -1380,16 +1619,19 @@
       if (d.source === 'tabs' && Math.abs(dx) > Math.abs(dy) * 1.2) { sheetDrag = null; return; }
       d.dragging = true;
       dom.app.classList.add('is-sheet-dragging');
+      dom.app.classList.remove('is-sheet-full', 'is-sheet-peek');
       if (d.source === 'tabs') {
         try { dom.tabs.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
       }
     }
     if (e.cancelable) e.preventDefault();
     var b = d.bounds;
-    var h = Math.max(b.min, Math.min(b.max, d.startH + dy));
+    var h = Math.max(b.full, Math.min(b.max, d.startH + dy));
     d.lastH = h;
     dom.stage.style.height = h + 'px';
     var f = sheetFade(h, b);
+    // 面板与预览的重叠量随预览收起一起衰减，拖到顶时不再盖住顶部栏
+    dom.panel.style.marginTop = (-22 * f).toFixed(2) + 'px';
     dom.panel.style.setProperty('--sheet-fade', f.toFixed(3));
     dom.app.classList.toggle('is-sheet-compact', f < 0.12);
   }
@@ -1401,7 +1643,7 @@
     dom.app.classList.remove('is-sheet-dragging');
     if (!d.dragging) {
       if (d.source === 'handle' && e && e.type === 'pointerup') {
-        setSheetCollapsed(!sheetCollapsed, true);
+        setSheetMode(sheetMode === 'split' ? 'peek' : 'split', true);
       }
       return;
     }
@@ -1412,8 +1654,402 @@
     }
     var b = d.bounds;
     var h = d.lastH === null ? d.startH : d.lastH;
-    var mid = b.base + (b.max - b.base) * 0.42;
-    setSheetCollapsed(h > mid, true);
+    var peekLine = b.base + (b.max - b.base) * 0.45;
+    var fullLine = b.base - (b.base - b.full) * 0.32;
+    if (h >= peekLine) setSheetMode('peek', true);
+    else if (h <= fullLine) setSheetMode('full', true);
+    else setSheetMode('split', true);
+  }
+
+  /* ======================================================================
+     自动存档：把正在编辑的照片（原图 + 相框 + 水印 + 构图）存进本机 IndexedDB
+     ====================================================================== */
+
+  function openDraftDb() {
+    if (draftDbPromise) return draftDbPromise;
+    draftDbPromise = new Promise(function (resolve, reject) {
+      if (!window.indexedDB) { reject(new Error('IndexedDB unavailable')); return; }
+      var req;
+      try { req = window.indexedDB.open(DRAFT_DB, 1); } catch (err) { reject(err); return; }
+      req.onupgradeneeded = function () {
+        var db = req.result;
+        if (!db.objectStoreNames.contains(DRAFT_STORE_META)) db.createObjectStore(DRAFT_STORE_META, { keyPath: 'id' });
+        if (!db.objectStoreNames.contains(DRAFT_STORE_FILE)) db.createObjectStore(DRAFT_STORE_FILE);
+      };
+      req.onsuccess = function () { resolve(req.result); };
+      req.onerror = function () { reject(req.error || new Error('无法打开存档数据库')); };
+    }).catch(function (err) {
+      draftDbPromise = null;
+      throw err;
+    });
+    return draftDbPromise;
+  }
+
+  function draftGetAllMeta() {
+    return openDraftDb().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction(DRAFT_STORE_META, 'readonly');
+        var req = tx.objectStore(DRAFT_STORE_META).getAll();
+        req.onsuccess = function () { resolve(req.result || []); };
+        req.onerror = function () { reject(req.error); };
+      });
+    });
+  }
+
+  function draftGetFile(id) {
+    return openDraftDb().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction(DRAFT_STORE_FILE, 'readonly');
+        var req = tx.objectStore(DRAFT_STORE_FILE).get(id);
+        req.onsuccess = function () { resolve(req.result || null); };
+        req.onerror = function () { reject(req.error); };
+      });
+    });
+  }
+
+  function draftPut(meta, fileBlob) {
+    return openDraftDb().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction([DRAFT_STORE_META, DRAFT_STORE_FILE], 'readwrite');
+        tx.objectStore(DRAFT_STORE_META).put(meta);
+        if (fileBlob) tx.objectStore(DRAFT_STORE_FILE).put(fileBlob, meta.id);
+        tx.oncomplete = function () { resolve(true); };
+        tx.onerror = function () { reject(tx.error || new Error('写入存档失败')); };
+        tx.onabort = function () { reject(tx.error || new Error('写入存档被中止')); };
+      });
+    });
+  }
+
+  function draftDelete(id) {
+    return openDraftDb().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction([DRAFT_STORE_META, DRAFT_STORE_FILE], 'readwrite');
+        tx.objectStore(DRAFT_STORE_META).delete(id);
+        tx.objectStore(DRAFT_STORE_FILE).delete(id);
+        tx.oncomplete = function () { resolve(true); };
+        tx.onerror = function () { reject(tx.error || new Error('删除存档失败')); };
+      });
+    });
+  }
+
+  function findDraftMeta(id) {
+    if (!id) return null;
+    for (var i = 0; i < draftMetas.length; i++) {
+      if (draftMetas[i].id === id) return draftMetas[i];
+    }
+    return null;
+  }
+
+  function refreshDraftMetas() {
+    return draftGetAllMeta().then(function (list) {
+      list.sort(function (a, b) { return (b.updatedAt || 0) - (a.updatedAt || 0); });
+      draftMetas = list;
+      return draftMetas;
+    }).catch(function () {
+      draftMetas = [];
+      return draftMetas;
+    });
+  }
+
+  function pruneDrafts() {
+    if (draftMetas.length <= DRAFT_MAX) return Promise.resolve();
+    var extra = draftMetas.slice(DRAFT_MAX);
+    return Promise.all(extra.map(function (m) {
+      return draftDelete(m.id).catch(function () { /* ignore */ });
+    })).then(refreshDraftMetas);
+  }
+
+  function escapeHtml(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (ch) {
+      return ch === '&' ? '&amp;' : ch === '<' ? '&lt;' : ch === '>' ? '&gt;' : ch === '"' ? '&quot;' : '&#39;';
+    });
+  }
+
+  function formatStamp(ts) {
+    if (!ts) return '';
+    var d = new Date(ts);
+    function pad(n) { return ('0' + n).slice(-2); }
+    var now = new Date();
+    var time = pad(d.getHours()) + ':' + pad(d.getMinutes());
+    if (d.toDateString() === now.toDateString()) return '今天 ' + time;
+    return (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + time;
+  }
+
+  function snapshotState() {
+    var params = {};
+    PARAM_DEFS.forEach(function (def) {
+      var item = state.wm.params[def.key] || {};
+      params[def.key] = { on: !!item.on, value: typeof item.value === 'string' ? item.value : '' };
+    });
+    return {
+      frame: {
+        preset: state.frame.preset, paper: state.frame.paper, margin: state.frame.margin,
+        top: state.frame.top, bottom: state.frame.bottom, radius: state.frame.radius,
+        grain: state.frame.grain, typeScale: state.frame.typeScale, accent: state.frame.accent,
+        alpha: state.frame.alpha, inkDark: state.frame.inkDark, deco: cloneDeco(state.frame.deco)
+      },
+      crop: { ratio: state.crop.ratio },
+      view: { zoom: state.view.zoom, panX: state.view.panX, panY: state.view.panY },
+      wm: {
+        style: state.wm.style, align: state.wm.align, size: state.wm.size, ink: state.wm.ink,
+        titleFont: state.wm.titleFont, specFont: state.wm.specFont,
+        title: state.wm.title || '', captionOn: !!state.wm.captionOn, caption: state.wm.caption || '',
+        params: params
+      },
+      dateStamp: { on: !!state.dateStamp.on, text: state.dateStamp.text || '' },
+      exp: { bg: state.exp.bg, format: state.exp.format, longEdge: state.exp.longEdge }
+    };
+  }
+
+  function applySnapshot(s, snap) {
+    if (!snap || typeof snap !== 'object') return;
+    applyPrefs(s, snap);
+    if (snap.frame && typeof snap.frame === 'object') {
+      if (snap.frame.preset && JY.PRESETS[snap.frame.preset]) s.frame = frameFromPreset(snap.frame.preset);
+      if (isNum(snap.frame.alpha)) s.frame.alpha = clampNum(snap.frame.alpha, 0.15, 1);
+      if (snap.frame.inkDark === true) s.frame.inkDark = true;
+    }
+    if (snap.wm && typeof snap.wm === 'object') {
+      if (typeof snap.wm.title === 'string') s.wm.title = snap.wm.title.slice(0, 80);
+      s.wm.captionOn = snap.wm.captionOn === true;
+      if (typeof snap.wm.caption === 'string') s.wm.caption = snap.wm.caption.slice(0, 60);
+      if (snap.wm.params && typeof snap.wm.params === 'object') {
+        PARAM_DEFS.forEach(function (def) {
+          var it = snap.wm.params[def.key];
+          if (it && typeof it === 'object') {
+            s.wm.params[def.key] = { on: !!it.on, value: typeof it.value === 'string' ? it.value.slice(0, 60) : '' };
+          }
+        });
+      }
+    }
+    if (snap.dateStamp && typeof snap.dateStamp === 'object') {
+      s.dateStamp.on = !!snap.dateStamp.on;
+      s.dateStamp.text = typeof snap.dateStamp.text === 'string' ? snap.dateStamp.text.slice(0, 20) : '';
+    }
+    if (snap.view && typeof snap.view === 'object') {
+      if (isNum(snap.view.zoom)) s.view.zoom = Math.min(2.5, Math.max(1, snap.view.zoom));
+      if (isNum(snap.view.panX)) s.view.panX = Math.min(1, Math.max(-1, snap.view.panX));
+      if (isNum(snap.view.panY)) s.view.panY = Math.min(1, Math.max(-1, snap.view.panY));
+    }
+  }
+
+  function makeDraftThumb() {
+    try {
+      var res = JY.renderExport(state, 360, 'jpeg', 'cream');
+      return res.canvas.toDataURL('image/jpeg', 0.74);
+    } catch (err) {
+      return '';
+    }
+  }
+
+  function prepareDraftFile(p) {
+    var f = p.file;
+    if (f && f.size <= 30 * 1024 * 1024) return Promise.resolve(f);
+    return new Promise(function (resolve) {
+      try {
+        var iw = p.img.width || p.width;
+        var ih = p.img.height || p.height;
+        var scale = Math.min(1, 3600 / Math.max(iw, ih));
+        var c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(iw * scale));
+        c.height = Math.max(1, Math.round(ih * scale));
+        c.getContext('2d').drawImage(p.img, 0, 0, c.width, c.height);
+        if (c.toBlob) {
+          c.toBlob(function (b) { resolve(b || f || null); }, 'image/jpeg', 0.92);
+        } else {
+          resolve(f || null);
+        }
+      } catch (err) {
+        resolve(f || null);
+      }
+    });
+  }
+
+  function scheduleDraftSave() {
+    if (!autoSaveOn || draftRestoring || !state.photo) return;
+    clearTimeout(draftTimer);
+    draftTimer = setTimeout(function () { saveDraftNow(false); }, 900);
+  }
+
+  function saveDraftNow(manual) {
+    if (!manual && (!autoSaveOn || draftRestoring)) return Promise.resolve(false);
+    if (!state.photo) {
+      if (manual) toast('先选一张照片再保存');
+      return Promise.resolve(false);
+    }
+    if (draftSaving) {
+      draftQueued = true;
+      if (manual) toast('正在保存，请稍候');
+      return Promise.resolve(false);
+    }
+    clearTimeout(draftTimer);
+    draftSaving = true;
+    var p = state.photo;
+    if (!p.draftId) p.draftId = 'd-' + Date.now().toString(36) + '-' + Math.floor(Math.random() * 1679616).toString(36);
+    var id = p.draftId;
+    var prevMeta = findDraftMeta(id);
+    var meta = {
+      id: id,
+      name: p.name || '未命名照片',
+      createdAt: prevMeta && prevMeta.createdAt ? prevMeta.createdAt : Date.now(),
+      updatedAt: Date.now(),
+      camera: state.wm.title || '',
+      preset: state.frame.preset,
+      width: p.width, height: p.height, origW: p.origW, origH: p.origH,
+      size: p.size || 0, exifCount: p.exifCount || 0,
+      thumb: makeDraftThumb(),
+      state: snapshotState()
+    };
+    var needFile = !prevMeta || !p.draftStored;
+    return (needFile ? prepareDraftFile(p) : Promise.resolve(null)).then(function (blob) {
+      return draftPut(meta, blob);
+    }).then(function () {
+      p.draftStored = true;
+      draftLastSavedAt = meta.updatedAt;
+      draftDbOk = true;
+      return refreshDraftMetas();
+    }).then(function () {
+      return pruneDrafts();
+    }).then(function () {
+      draftSaving = false;
+      updateDraftNowUI();
+      if (currentTab === 'saved') renderDraftPanel();
+      if (manual) toast('已保存到本机存档');
+      if (draftQueued) { draftQueued = false; scheduleDraftSave(); }
+      return true;
+    }).catch(function (err) {
+      draftSaving = false;
+      if (window.console && console.warn) console.warn('[LINKS] 存档保存失败：', err);
+      if (manual) errorToast('存档没有保存成功，可能是本机存储空间不足。');
+      updateDraftNowUI();
+      return false;
+    });
+  }
+
+  function restoreDraft(id, opts) {
+    opts = opts || {};
+    var meta = findDraftMeta(id);
+    if (!meta) return Promise.resolve(false);
+    return draftGetFile(id).then(function (blob) {
+      if (!blob) throw new Error('存档文件缺失');
+      var file;
+      try { file = new File([blob], meta.name || 'draft.jpg', { type: blob.type || 'image/jpeg' }); }
+      catch (err) { file = blob; }
+      return loadPhotoFromFile(file, { silent: true, keepTab: true, snapshot: meta.state, draftId: id, draftMeta: meta });
+    }).then(function () {
+      if (!state.photo || state.photo.draftId !== id) throw new Error('恢复未完成');
+      state.photo.draftStored = true;
+      draftLastSavedAt = meta.updatedAt || 0;
+      updateDraftNowUI();
+      if (currentTab === 'saved') renderDraftPanel();
+      if (!opts.silent) toast('已打开存档：' + (meta.name || '未命名照片'));
+      return true;
+    }).catch(function (err) {
+      if (window.console && console.warn) console.warn('[LINKS] 恢复存档失败：', err);
+      if (!opts.silent) errorToast('这个存档打不开，可能文件已损坏。');
+      return false;
+    });
+  }
+
+  function deleteDraft(id) {
+    var meta = findDraftMeta(id);
+    return draftDelete(id).then(function () {
+      if (state.photo && state.photo.draftId === id) {
+        state.photo.draftId = null;
+        state.photo.draftStored = false;
+      }
+      return refreshDraftMetas();
+    }).then(function () {
+      updateDraftNowUI();
+      renderDraftPanel();
+      toast('已删除存档' + (meta ? '：' + (meta.name || '') : ''));
+    }).catch(function (err) {
+      if (window.console && console.warn) console.warn('[LINKS] 删除存档失败：', err);
+      errorToast('删除没有成功，请再试一次。');
+    });
+  }
+
+  function updateDraftNowUI() {
+    if (!dom.draftStatus) return;
+    if (dom.autoSaveSwitch) dom.autoSaveSwitch.setAttribute('aria-checked', autoSaveOn ? 'true' : 'false');
+    dom.draftStatus.textContent = autoSaveOn ? '自动保存已开启' : '自动保存已关闭';
+    var p = state.photo;
+    if (p) {
+      var cur = findDraftMeta(p.draftId);
+      var st = (cur && cur.updatedAt) || draftLastSavedAt;
+      dom.draftNowTitle.textContent = p.name || '未命名照片';
+      var parts = [];
+      if (state.wm.title) parts.push(state.wm.title);
+      parts.push(st ? '已保存 ' + formatStamp(st) : '即将自动保存…');
+      dom.draftNowMeta.textContent = parts.join(' · ');
+    } else {
+      dom.draftNowTitle.textContent = '还没有正在编辑的照片';
+      dom.draftNowMeta.textContent = '选一张照片后会自动保存在本机';
+    }
+    dom.draftSaveNow.disabled = !p;
+    dom.draftCount.textContent = draftMetas.length + ' 张';
+    if (draftDbOk === false) {
+      dom.draftNote.textContent = '当前环境不支持本机存档，仍可正常编辑与导出照片。';
+    } else {
+      dom.draftNote.textContent = '存档只保存在这台设备里，不会上传，最多保留 ' + DRAFT_MAX + ' 张。';
+    }
+  }
+
+  function renderDraftPanel() {
+    if (!dom.draftList) return;
+    updateDraftNowUI();
+    if (draftDbOk === false) {
+      dom.draftList.innerHTML = '<div class="draft-empty"><b>当前环境不支持本机存档</b><span>仍可正常编辑与导出照片。</span></div>';
+      return;
+    }
+    if (!draftMetas.length) {
+      dom.draftList.innerHTML = '<div class="draft-empty"><b>还没有存档</b><span>选一张照片并调整相框或水印，几秒后会自动保存在这里。</span></div>';
+      return;
+    }
+    var currentId = state.photo && state.photo.draftId;
+    dom.draftList.innerHTML = draftMetas.map(function (m) {
+      var cur = !!currentId && m.id === currentId;
+      var thumb = m.thumb ? '<img class="draft-thumb" src="' + m.thumb + '" alt="">' : '<span class="draft-thumb draft-thumb-empty" aria-hidden="true"></span>';
+      var name = escapeHtml(m.name || '未命名照片');
+      return '<article class="draft-card' + (cur ? ' is-current' : '') + '">' +
+        '<button class="draft-main" type="button" data-draft="' + escapeHtml(m.id) + '" aria-label="继续编辑 ' + name + '">' +
+          thumb +
+          (cur ? '<span class="draft-tag">正在编辑</span>' : '') +
+          '<span class="draft-meta"><b>' + name + '</b><span>' + escapeHtml(m.camera || '未识别机型') + ' · ' + formatStamp(m.updatedAt) + '</span></span>' +
+        '</button>' +
+        '<button class="draft-del" type="button" data-del="' + escapeHtml(m.id) + '" aria-label="删除存档 ' + name + '">删除</button>' +
+      '</article>';
+    }).join('');
+  }
+
+  function initDrafts() {
+    updateDraftNowUI();
+    if (currentTab === 'saved') renderDraftPanel();
+    if (!window.indexedDB) {
+      draftDbOk = false;
+      updateDraftNowUI();
+      renderDraftPanel();
+      return;
+    }
+    refreshDraftMetas().then(function (list) {
+      draftDbOk = true;
+      updateDraftNowUI();
+      if (currentTab === 'saved') renderDraftPanel();
+      if (autoSaveOn && list.length) {
+        draftRestoring = true;
+        restoreDraft(list[0].id, { silent: true }).then(function (ok) {
+          draftRestoring = false;
+          updateDraftNowUI();
+          if (currentTab === 'saved') renderDraftPanel();
+          if (ok) toast('已恢复上次编辑的存档');
+        });
+      }
+    }).catch(function (err) {
+      draftDbOk = false;
+      if (window.console && console.warn) console.warn('[LINKS] 自动存档不可用：', err);
+      updateDraftNowUI();
+      renderDraftPanel();
+    });
   }
 
   /* ======================================================================
@@ -1509,12 +2145,23 @@
 
     dom.dropVeil = $('dropVeil');
     dom.toast = $('toast');
+
+    dom.draftStatus = $('draftStatus');
+    dom.autoSaveSwitch = $('autoSaveSwitch');
+    dom.draftNowTitle = $('draftNowTitle');
+    dom.draftNowMeta = $('draftNowMeta');
+    dom.draftSaveNow = $('draftSaveNow');
+    dom.draftCount = $('draftCount');
+    dom.draftList = $('draftList');
+    dom.draftNote = $('draftNote');
   }
 
   function init() {
     cacheDom();
     state = freshState();
-    applyPrefs(state, readPrefs());
+    var savedPrefs = readPrefs();
+    applyPrefs(state, savedPrefs);
+    if (savedPrefs && savedPrefs.autoSave === false) autoSaveOn = false;
 
     buildPresetGrid();
     buildPaperSwatches();
@@ -1537,6 +2184,7 @@
     dom.photoStrip.hidden = true;
     dom.tabScroll.scrollTop = 0;
 
+    initDrafts();
     registerServiceWorker();
   }
 
@@ -1598,9 +2246,9 @@
     if (dom.sheetHandle) {
       dom.sheetHandle.addEventListener('pointerdown', onSheetHandleDown);
       dom.sheetHandle.addEventListener('keydown', function (e) {
-        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSheetCollapsed(!sheetCollapsed, true); }
-        else if (e.key === 'ArrowDown') { e.preventDefault(); setSheetCollapsed(true, true); }
-        else if (e.key === 'ArrowUp') { e.preventDefault(); setSheetCollapsed(false, true); }
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSheetMode(sheetMode === 'split' ? 'peek' : 'split', true); }
+        else if (e.key === 'ArrowDown') { e.preventDefault(); setSheetMode('peek', true); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); setSheetMode('full', true); }
       });
     }
     dom.tabs.addEventListener('pointerdown', onSheetTabsDown);
@@ -1622,20 +2270,62 @@
       btn.addEventListener('click', function () { loadSample(btn.getAttribute('data-sample')); });
     });
 
-    /* 标签页 */
+    /* 标签页：点击 / 键盘方向键 / 内容区左右滑动 */
     $$('.tab', dom.tabs).forEach(function (btn) {
       btn.addEventListener('click', function () { activateTab(btn.getAttribute('data-tab')); });
     });
     dom.tabs.addEventListener('keydown', function (e) {
       if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-      var order = ['frame', 'watermark', 'export'];
-      var idx = order.indexOf(currentTab);
-      var next = order[(idx + (e.key === 'ArrowRight' ? 1 : order.length - 1)) % order.length];
+      var idx = TAB_ORDER.indexOf(currentTab);
+      var next = TAB_ORDER[(idx + (e.key === 'ArrowRight' ? 1 : TAB_ORDER.length - 1)) % TAB_ORDER.length];
       activateTab(next);
       var target = document.querySelector('.tab[data-tab="' + next + '"]');
       if (target) target.focus();
       e.preventDefault();
     });
+    dom.tabScroll.addEventListener('pointerdown', onTabSwipeDown);
+    window.addEventListener('pointermove', onTabSwipeMove, { passive: true });
+    window.addEventListener('pointerup', onTabSwipeUp);
+    window.addEventListener('pointercancel', onTabSwipeUp);
+
+    /* 自动存档面板 */
+    if (dom.autoSaveSwitch) {
+      dom.autoSaveSwitch.addEventListener('click', function () {
+        autoSaveOn = !autoSaveOn;
+        updateDraftNowUI();
+        scheduleSave();
+        if (autoSaveOn) {
+          if (state.photo) scheduleDraftSave();
+          toast('自动保存已开启');
+        } else {
+          clearTimeout(draftTimer);
+          toast('自动保存已关闭，已有存档仍然保留');
+        }
+      });
+    }
+    if (dom.draftSaveNow) {
+      dom.draftSaveNow.addEventListener('click', function () { saveDraftNow(true); });
+    }
+    if (dom.draftList) {
+      dom.draftList.addEventListener('click', function (e) {
+        var del = e.target && e.target.closest ? e.target.closest('[data-del]') : null;
+        if (del) {
+          var did = del.getAttribute('data-del');
+          if (did) deleteDraft(did);
+          return;
+        }
+        var open = e.target && e.target.closest ? e.target.closest('[data-draft]') : null;
+        if (!open) return;
+        var id = open.getAttribute('data-draft');
+        if (!id) return;
+        if (state.photo && state.photo.draftId === id) {
+          toast('正在编辑这张存档');
+          return;
+        }
+        if (draftSaving) { toast('正在保存当前照片，请稍候'); return; }
+        restoreDraft(id, { silent: false });
+      });
+    }
 
     /* 相框滑块 */
     bindFrameSlider(dom.marginRange, 'margin', 0.01, function (v) { dom.marginVal.textContent = trimNum(v) + '%'; });

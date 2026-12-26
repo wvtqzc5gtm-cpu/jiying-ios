@@ -1,7 +1,7 @@
 /*!
  * LINKS · 离线缓存 Service Worker
  */
-const CACHE = 'links-v1.1.0';
+const CACHE = 'links-v1.2.0';
 const CORE = [
   './',
   './index.html',

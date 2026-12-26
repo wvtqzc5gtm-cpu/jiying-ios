@@ -21,7 +21,7 @@
     <aside class="panel" id="panel" aria-label="编辑面板">
       <div class="sheet-handle" id="sheetHandle" role="slider" tabindex="0" aria-label="编辑面板：向下拖动收起，向上拖动展开" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
         <span class="sheet-grip" aria-hidden="true"></span>
-        <span class="sheet-peek-label" aria-hidden="true">上滑展开编辑</span>
+        <span class="sheet-peek-label" aria-hidden="true">上滑看更多设置</span>
       </div>
 
       <header class="brandbar">
@@ -78,6 +78,10 @@
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M8 7.5 12 3.5l4 4"/><path d="M5 13v5.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V13"/></svg>
           导出
         </button>
+        <button class="tab" type="button" role="tab" aria-selected="false" data-tab="saved" id="tabSaved">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 4h11A1.5 1.5 0 0 1 19 5.5V20l-7-4.2L5 20V5.5A1.5 1.5 0 0 1 6.5 4Z"/><path d="M9 8.6h6"/></svg>
+          存档
+        </button>
       </nav>
 
       <div class="tab-scroll" id="tabScroll">
@@ -132,7 +136,7 @@
 
           <div class="tip-card">
             <span class="tip-dot" aria-hidden="true"></span>
-            <p>选好画幅后，在右侧预览里<strong>拖动照片</strong>就能调整构图；缩放按钮在预览下方。</p>
+            <p>选好画幅后，在右侧预览里<strong>拖动照片</strong>就能调整构图；手机上把底部面板<strong>向上拖到顶</strong>可以看更多设置，左右滑动可切换相框 / 水印 / 导出 / 存档。</p>
           </div>
         </section>
 
@@ -263,6 +267,42 @@
               <b>照片只留在你的设备里</b>
               <p>读取 EXIF、合成相框与导出全部在浏览器本地完成，不联网、不上传、不留存。</p>
             </div>
+          </div>
+        </section>
+
+        <!-- ============ 存档 ============ -->
+        <section class="tab-panel" data-panel="saved" role="tabpanel" aria-labelledby="tabSaved">
+          <div class="sec-head">
+            <h2>自动存档</h2>
+            <span class="sec-sub" id="draftStatus">自动保存已开启</span>
+          </div>
+
+          <div class="draft-toggle-card">
+            <div>
+              <div class="input-label">自动保存正在编辑的照片</div>
+              <p class="field-note">每次调整相框、水印或构图后，都会把原图与当前设置存进本机 App，下次打开自动接着编辑。</p>
+            </div>
+            <button class="switch" id="autoSaveSwitch" type="button" role="switch" aria-checked="true" aria-label="自动保存正在编辑的照片"><span></span></button>
+          </div>
+
+          <div class="draft-now" id="draftNow">
+            <span class="draft-now-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 4h11A1.5 1.5 0 0 1 19 5.5V20l-7-4.2L5 20V5.5A1.5 1.5 0 0 1 6.5 4Z"/><path d="m9 10.2 2 2 4-4.2"/></svg>
+            </span>
+            <div class="draft-now-text">
+              <b id="draftNowTitle">还没有正在编辑的照片</b>
+              <span id="draftNowMeta">选一张照片后会自动保存在本机</span>
+            </div>
+            <button class="draft-save-btn" id="draftSaveNow" type="button" disabled>立即保存</button>
+          </div>
+
+          <div class="field-group">
+            <div class="field-label">
+              <span>本机存档</span>
+              <span class="field-value" id="draftCount">0 张</span>
+            </div>
+            <div class="draft-list" id="draftList"></div>
+            <p class="field-note" id="draftNote">存档只保存在这台设备里，不会上传，最多保留 12 张。</p>
           </div>
         </section>
       </div>
@@ -398,7 +438,7 @@
           分享
         </button>
       </div>
-      <p class="modal-tip" id="modalTip">所有处理都在本机完成。手机上也可以长按图片保存到相册。</p>
+      <p class="modal-tip" id="modalTip">所有处理都在本机完成。App 内导出会直接保存到系统相册。</p>
     </div>
   </div>
 

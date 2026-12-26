@@ -1,8 +1,8 @@
 # LINKS · 拍立得工坊 — iOS App（Capacitor 封装）
 
-把网页版「LINKS · 拍立得工坊」原样装进原生 iOS App：离线可用、照片仍在本机处理，导出成片后通过系统面板保存到相册或分享。
+把网页版「LINKS · 拍立得工坊」原样装进原生 iOS App：离线可用、照片仍在本机处理，导出后由原生插件直接写入系统相册（不弹系统分享面板），并自动把正在编辑的照片（原图 + 设置）存进本机。
 
-功能要点：导入照片后自动读取 EXIF 识别品牌与机型（富士 / 佳能 / 索尼 / 尼康 / 徕卡 / 松下 / 哈苏 / 理光 / 哈苏以外的手机品牌等 30+ 品牌），也可手动编辑；22 款相框（拍立得 / 胶片 / 画册 / 品牌四组）；机型与拍摄参数可分别切换 9 种字体。
+功能要点：导入照片后自动读取 EXIF 识别品牌与机型（佳能 / 索尼 / 尼康 / 徕卡 / 松下 / 哈苏 / 理光 / 奥之心 / 宾得 / 富士及手机品牌等 30+ 品牌），也可手动编辑；**37 款相框**（拍立得 5 / 胶片 10 / 画册 5 / 材质 6 / 品牌 11，含磨砂、烟熏磨砂、冰透玻璃、镭射幻彩、邮票齿孔、油画布、胶片模拟印章、接触印样片号等）；机型与拍摄参数可分别切换 9 种字体；移动端底部面板可上滑到顶只看预览细条、也可下滑收起，四个标签页支持左右滑动切换；「存档」标签页自动把正在编辑的照片保存在本机，下次打开自动恢复。
 
 | 项目 | 值 |
 | --- | --- |
@@ -10,7 +10,7 @@
 | Bundle ID | `com.jiying.instantphoto`（可改，见下文） |
 | 最低系统 | iOS 15.0 |
 | 壳技术 | Capacitor 8.7.2（Swift Package Manager，无需 CocoaPods） |
-| 原生插件 | `@capacitor/filesystem` 8.1.7、`@capacitor/share` 8.0.4 |
+| 原生插件 | `@capacitor/filesystem` 8.1.7、`@capacitor/share` 8.0.4、自研 `LinksPhoto`（`SceneDelegate.swift` 内 `LinksPhotoPlugin`，用 `PHPhotoLibrary` 直接写入相册） |
 | 支持设备 | iPhone / iPad，竖屏与横屏 |
 
 > 说明：本工程在 Windows 上通过 Capacitor CLI 生成完毕，并做了资源同步、配置校验与原生桥的浏览器模拟测试；**Xcode 编译与真机运行需要在 Mac 或 GitHub Actions 的 macOS 机器上完成**（见下文两种方式）。
@@ -105,25 +105,45 @@ git push -u origin main
 
 ## 原生适配说明
 
-### 1. 导出成片 → 保存到相册
+### 1. 导出成片 → 直接写入系统相册（无需跳转系统保存面板）
 
 iOS 的 WKWebView 不支持网页的 `<a download>` 保存 blob，所以原生环境下导出流程会自动切换：
 
 ```
-导出完成 → 主按钮显示「保存到相册」并隐藏网页分享按钮
-点击 → app.js: blobToBase64() → window.JYNative.saveAndShare()
-     → Filesystem.writeFile(Cache/exports/<文件名>, base64)
-     → Share.share({ files: [file://…] }) 调起 iOS 系统分享面板
-     → 用户点「存储图像」→ 写入系统相册；也可 AirDrop / 发给 App
+点击导出 → 成片生成完成（弹窗显示「照片冲洗完成」）
+     → app.js: autoSaveExportToAlbum()（无需用户再点保存）
+     → blobToBase64() → window.JYNative.saveToAlbum({ filename, base64 })
+     → native-bridge.js: registerPlugin('LinksPhoto').saveToAlbum(...)
+     → ios/App/App/SceneDelegate.swift: LinksPhotoPlugin
+     → PHPhotoLibrary.requestAuthorization(for: .addOnly)
+     → PHAssetCreationRequest.forAsset().addResource(with: .photo, data: …)
+     → 写入「照片 → 最近项目」，弹窗标题变为「已保存到相册」，按钮变「再保存一次」
 ```
 
-- 原生桥源码：`src/native-bridge.js`，由 `npm run build:bridge` 打成普通脚本 `www/native-bridge.js`（约 19 KB），因此**没有引入任何前端构建工具**，网页版仍可双击 `index.html` 打开。
-- `sync-web.mjs` 只在原生包 `www/index.html` 里注入 `<script src="native-bridge.js" defer>`；根目录网页版完全不受影响。
-- 普通浏览器中 `JYNative.isNative()` 返回 `false`，仍走原来的下载 / `navigator.share` 逻辑。
-- 保存失败会提示重试并恢复按钮；用户关闭系统分享面板视为取消（官方 Share 插件会返回 `Share canceled`，原生桥已转为 `cancelled: true`），只轻提示「已取消，成片还在」，不会报保存失败。
-- 弹窗关闭后重新打开会重置为「保存图片 / 保存到相册」的对应状态。
+- 原生插件源码位于 `ios/App/App/SceneDelegate.swift` 的 `LinksPhotoPlugin`（`CAPBridgedPlugin`，`jsName = "LinksPhoto"`，方法 `saveToAlbum` 返回 Promise）；在 `JiyingBridgeViewController.capacitorDidLoad()` 网页加载前调用 `bridge?.registerPluginInstance(LinksPhotoPlugin())` 注册。
+- 原生桥源码 `src/native-bridge.js` 新增 `window.JYNative.saveToAlbum(opts)`；由 `npm run build:bridge` 打成普通脚本 `www/native-bridge.js`（约 19 KB），因此**没有引入任何前端构建工具**，网页版仍可双击 `index.html` 打开。
+- `Info.plist` 已有 `NSPhotoLibraryAddUsageDescription`（仅申请「添加照片」权限，不读取相册）。
+- 兜底：若运行在旧版原生壳（插件未注册，Capacitor 抛 `… is not implemented`），弹窗会自动改回「点保存到相册 → 系统面板选存储图像」的旧流程；权限被拒绝时提示去 设置 → LINKS → 照片 开启「添加照片」；其他失败给出重试提示并恢复按钮。
+- 普通浏览器中 `JYNative.isNative()` 返回 `false`，仍走原来的下载 / `navigator.share` 逻辑，不会调用任何原生插件。
+- 用户手动点「再保存一次」/「保存到相册」时优先复用 `saveToAlbum`；旧版壳（只有 `saveAndShare`）继续走 Filesystem 写缓存 + Share 系统面板，关闭面板视为取消。
 
-### 2. 外观与系统适配
+### 2. 移动端交互：底部面板三档 + 标签页左右滑动
+
+- 底部面板三档吸附（`sheetMode = 'split' | 'full' | 'peek'`）：
+  - `split` 默认（预览约 48%–55%，取决于竖/横构图）；
+  - 按住把手 / 标签栏向上拖到顶 → `is-sheet-full`：预览收成顶部约 50px 细条（只保留品牌栏与「更换照片」），设置区接近整屏，上方预览随拖动实时缩放并淡出；
+  - 向下拖到底 → `is-sheet-peek`：预览几乎占满，面板只露 54px 把手与「上滑展开编辑」；
+  - 单击把手在 `split ↔ peek` 间切换；拖动时面板与预览的重叠量随预览收起一起衰减，到顶不会盖住顶部栏。
+- 四个标签页（相框 / 水印 / 导出 / 存档）支持在内容区左右滑动切换（`onTabSwipeDown/Move/Up`）：横向位移 ≥ 12px 且明显大于纵向才判定，面板跟手位移 24% 并轻微淡出，松手超过 `min(72, max(46, 宽 × 0.14))` 切页，首尾页越界只做回弹；切页带 `from-left / from-right` 滑入动画；滑动松手后 70ms 内吞掉 click 防止误触卡片。表单控件（滑块、输入框、开关）上的手势仍交给原生控件。
+- 相框列表分组筛选条在移动端改为单行横向滚动，四个标签更紧凑，320px 窄屏也不溢出。
+
+### 3. 自动存档（「存档」标签页）
+
+- 本机 IndexedDB：数据库 `links-drafts`，`meta` 存标题 / 更新时间 / 机型 / 相框 id / 缩略图（JPEG data URL）/ 完整状态快照，`files` 存原图 Blob（超过 30 MB 会自动缩到长边 3600 px 再存）；最多保留 12 张，超出自动清理最旧存档；全部只在本机，不上传。
+- 触发时机：换图、切换相框、调边距 / 颗粒、改水印 / 字体 / 构图、切比例等任何会触发重绘的操作后 900ms 防抖自动保存；同一张照片持续更新同一条存档，不会重复堆积；正在编辑的照片存过原图后，后续只更新元数据与快照。
+- 启动时若开启自动保存且有存档，自动恢复最近一张并提示「已恢复上次编辑的存档」；「存档」面板列出全部存档（缩略图 / 名称 / 机型 / 时间），可点卡片切换恢复、点「删除」移除，也可以「立即保存」手动落盘、用开关关闭自动保存（已有存档保留）。
+
+### 4. 外观与系统适配
 
 - **图标与启动屏**：`ios/App/App/Assets.xcassets/` 已替换为 LINKS 的橙色拍立得图标（1024×1024 RGB，无透明通道）和米白启动屏（2732×2732，中央图标 +「LINKS / INSTANT PHOTO STUDIO」）。重新生成：`python scripts/make-ios-assets.py`（需要 Pillow）。
 - **权限文案**：`Info.plist` 已添加 `NSPhotoLibraryUsageDescription`、`NSPhotoLibraryAddUsageDescription`、`NSCameraUsageDescription` 与 `ITSAppUsesNonExemptEncryption = false`。
@@ -163,7 +183,8 @@ npm run sync        # = 重新生成 www + cap sync ios（更新 App 内置网�
 - **npm 安装卡住 / 很慢**：加 `--registry=https://registry.npmmirror.com`。`node_modules` 请勿提交到 git。
 - **Xcode 报找不到 Swift Package**：检查网络（需要访问 GitHub 拉取 `capacitor-swift-pm`），然后 File → Packages → Reset Package Caches，再 Build。
 - **真机列表里没有 iPhone**：确认数据线支持传输、手机已点「信任此电脑」、iPhone 已开启开发者模式。
-- **点保存后相册里找不到**：图片是在系统分享面板里点「存储图像」后才写入的，保存位置在「照片 → 最近项目」。
+- **点保存后相册里找不到**：新版导出完成后会直接写入「照片 → 最近项目」，弹窗标题会变成「已保存到相册」；若仍看到「照片冲洗完成」且提示系统面板，说明是旧版壳的回退流程，需要点「保存到相册」再在系统面板里选「存储图像」。首次使用请允许 LINKS「添加照片」。
+- **自动存档存在哪里**：只存在这台设备的 App 本机（IndexedDB），不会上传，也不会出现在系统相册；卸载 App 或清除站点数据会一并清除。
 - **相机 / 相册权限被拒**：设置 → LINKS → 照片，改为「所有照片」或「添加照片」。
 - **想改包名 / 应用名**：改 `capacitor.config.json` 的 `appId` / `appName` 后执行 `npm run sync`，并在 Xcode 的 Signing 里确认 Bundle Identifier 与 Team。
 
@@ -175,3 +196,13 @@ npm run sync        # = 重新生成 www + cap sync ios（更新 App 内置网�
 - 工程完整性校验 34 项全过（配置 / SPM 清单 / pbxproj / Scheme / Info.plist / 图标启动屏 / 内置网页包逐字节比对 / 两份工作流）。
 - LINKS 1.1 改版（无头 Chrome 实测 25 项全过）：页面与原生壳显示名均为 LINKS；示例图自动识别 `FUJIFILM X100VI`、导入 `cafe.jpg` 自动识别 `Canon EOS R6 Mark II`；机型可手动改写；22 款相框逐一选中并导出 PNG（长边 3072 px）全部成功；机型 / 参数字体切换生效；移动端 390×844 无横向溢出、分组筛选正常。
 - 未在本机执行：`xcodebuild` 编译与真机安装（Windows 环境无 Xcode）。若云端首次构建遇到 Xcode 版本或签名相关报错，优先看 Actions 日志里 `xcodebuild` 的最后 40 行。
+
+### LINKS 1.2 改版验证（无头 Chrome 实测 73 项全过）
+
+- **相框扩充到 37 款**：拍立得 5 / 胶片 10（新增正片、瑞拉、维尔维亚、阿科罗斯印章与接触印样）/ 画册 5（新增加油画布）/ 材质 6（磨砂白、烟熏磨砂、冰透玻璃、镭射幻彩、邮票齿孔、奶霜磨砂）/ 品牌 11（新增松下、奥之心、宾得）。37 款逐一走预览绘制 + PNG + JPG 导出（长边 900）全部无异常、尺寸一致、圆角外透明；磨砂 / 冰透 / 烟熏 / 奶霜 PNG 采样验证为半透明相纸（如 frosted alpha≈0.6、ice alpha≈0.36），经典 / 镭射 / 邮票为不透明。
+- **面板上滑到顶**：390×844 模拟拖动把手，`is-sheet-full` 生效后预览收成 50px 细条、面板顶部紧贴预览下沿、设置区高度由约 405px 提升到 612px；继续下拖进入 `is-sheet-peek`（面板只露 54px）、上滑回 `split`（预览恢复约 48%、提示文案「上滑看更多设置」）；单击把手在 split/peek 间切换。
+- **标签页左右滑动**：在内容区模拟横向拖动，依次完成 相框 → 水印 → 导出 → 存档 与反向切换，首尾页越界不误切；切页分别带 `from-right` / `from-left` 动画，滑动结束 transform / opacity 复位。
+- **自动存档**：改相框后 1.7s 内 IndexedDB 出现 1 条存档（含 JPEG 缩略图、半透明 alpha 快照）；继续改邮票 + 边距 9% 仍更新同一条 id；刷新页面后自动恢复照片、边距 9% 与自定义状态并提示「已恢复上次编辑的存档」；「立即保存」、关闭自动保存不再写档、重新开启后补存、删除存档同步清空 meta 与 files、换图新建第二条并点击旧存档切回，全部通过。
+- **原生直接保存相册**（mock `window.JYNative`）：导出完成自动调用 `saveToAlbum`（未调用 `saveAndShare`）、弹窗直接显示「已保存到相册 / 已存入相册」、分享按钮隐藏、按钮变「再保存一次」并可再次写入；权限拒绝、插件未实现（自动回退系统面板提示）、其他失败三条异常路径的文案与按钮恢复均符合预期。`src/native-bridge.js` 已重新打包并同步到 `www/` 与 `ios/App/App/public/`，`node --check` 全部通过。
+- **回归**：桌面 1280×860 双栏布局、移动端 390 与 320 窄屏均无横向溢出；桌面端不启用移动端抽屉类；桌面端存档标签可查看 2 条存档。
+- **未在本机验证**：`LinksPhotoPlugin` 的 Xcode 编译与真机相册写入需由 GitHub Actions 的 macOS 构建确认（Swift 代码与 Capacitor 8 `CAPBridgedPlugin` 签名已按官方 Share 插件写法核对）。
