@@ -305,7 +305,7 @@
   };
 
   var BACKDROPS = {
-    cream: { id: 'cream', label: '暖沙', note: '温润百搭', center: '#f2ecdf', edge: '#d7cdbb', shadow: 'rgba(45, 32, 16, 0.30)' },
+    cream: { id: 'cream', label: '雾白', note: '清透留白', center: '#f3f5f8', edge: '#d7dde5', shadow: 'rgba(28, 42, 62, 0.24)' },
     charcoal: { id: 'charcoal', label: '炭黑', note: '暗房聚光', center: '#2d2b27', edge: '#111110', shadow: 'rgba(0, 0, 0, 0.62)' },
     mist: { id: 'mist', label: '雾蓝', note: '清透冷调', center: '#dfe6e9', edge: '#b6c5cc', shadow: 'rgba(24, 42, 50, 0.32)' },
     transparent: { id: 'transparent', label: '透明', note: '仅 PNG', center: null, edge: null, shadow: null }

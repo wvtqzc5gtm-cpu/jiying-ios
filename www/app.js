@@ -305,7 +305,7 @@
   function presetCardHtml(id) {
     var p = JY.PRESETS[id];
     return '<button class="preset-card" type="button" data-preset="' + id + '" aria-pressed="false" title="' + p.name + ' · ' + p.en + '">' +
-      '<span class="p-thumb"' + presetThumbAttrs(p) + ' style="' + presetThumbStyle(p) + '"></span>' +
+      '<span class="p-well"><span class="p-thumb"' + presetThumbAttrs(p) + ' style="' + presetThumbStyle(p) + '"></span></span>' +
       '<span class="preset-name">' + p.name + '</span>' +
       '<span class="preset-en">' + p.en + '</span>' +
       '</button>';
@@ -698,7 +698,10 @@
     $$('.preset-cat', dom.presetGroups).forEach(function (sec) {
       sec.classList.toggle('has-active', !!activeCat && sec.getAttribute('data-cat') === activeCat);
     });
-    dom.presetState.textContent = JY.PRESETS[f.preset] ? JY.PRESETS[f.preset].name : '自定义';
+    var presetName = JY.PRESETS[f.preset] ? JY.PRESETS[f.preset].name : '自定义';
+    dom.presetState.textContent = presetName;
+    if (dom.topPresetName) dom.topPresetName.textContent = presetName;
+    if (dom.topPresetDot) dom.topPresetDot.hidden = f.preset !== 'custom';
     revealActivePreset(false);
     updateStripFades();
   }
@@ -2241,6 +2244,13 @@
     dom.resHint = $('resHint');
     dom.exportBtn = $('exportBtn');
     dom.exportBtnMeta = $('exportBtnMeta');
+    dom.topPresetPill = $('topPresetPill');
+    dom.topPresetName = $('topPresetName');
+    dom.topPresetDot = $('topPresetDot');
+    dom.topSaveTpl = $('topSaveTpl');
+    dom.topExportBtn = $('topExportBtn');
+    dom.moreBtn = $('moreBtn');
+    dom.moreMenu = $('moreMenu');
 
     dom.exportModal = $('exportModal');
     dom.modalPreview = $('modalPreview');
@@ -2322,6 +2332,53 @@
     });
   }
 
+  /* ======================================================================
+     顶部胶囊：更多菜单 / 存模板 / 移除当前照片
+     ====================================================================== */
+
+  function toggleMoreMenu(open) {
+    if (!dom.moreMenu || !dom.moreBtn) return;
+    if (open) {
+      var r = dom.moreBtn.getBoundingClientRect();
+      var top = Math.round(r.bottom + 8);
+      var maxTop = Math.max(12, (window.innerHeight || 800) - 320);
+      dom.moreMenu.style.top = Math.min(top, maxTop) + 'px';
+      dom.moreMenu.style.right = Math.round(Math.max(12, (window.innerWidth || 390) - r.right)) + 'px';
+    }
+    dom.moreMenu.hidden = !open;
+    dom.moreBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+
+  function clearCurrentPhoto() {
+    if (!state.photo) { toast('还没有选照片'); return; }
+    var id = state.photo.draftId;
+    clearTimeout(draftTimer);
+    draftQueued = false;
+    if (state.photo.url) { try { URL.revokeObjectURL(state.photo.url); } catch (err) { /* ignore */ } }
+    state.photo = null;
+    currentExport = null;
+    dom.emptyState.hidden = false;
+    dom.canvasShell.hidden = true;
+    dom.zoomBar.hidden = true;
+    dom.stageHint.hidden = true;
+    dom.photoStrip.hidden = true;
+    dom.exportBtn.classList.add('is-idle');
+    dom.exportBtn.title = '先选择一张照片';
+    dom.app.classList.remove('is-portrait');
+    if (dom.fileInput) { try { dom.fileInput.value = ''; } catch (err) { /* ignore */ } }
+    var finish = function () {
+      updateDraftNowUI();
+      if (currentTab === 'saved') renderDraftPanel();
+    };
+    if (id) {
+      draftDelete(id).then(function () { return refreshDraftMetas(); }).then(finish).catch(finish);
+    } else {
+      finish();
+    }
+    syncSheetLayout();
+    toast('已移除当前照片');
+  }
+
   function bindEvents() {
     /* PWA 安装 */
     window.addEventListener('beforeinstallprompt', function (e) {
@@ -2371,6 +2428,44 @@
     dom.pickBtn.addEventListener('click', function () { dom.fileInput.click(); });
     dom.changeBtn.addEventListener('click', function () { dom.fileInput.click(); });
     dom.stripChange.addEventListener('click', function () { dom.fileInput.click(); });
+
+    /* 顶部胶囊：当前相框 / 存模板 / 导入 / 导出 / 更多菜单 */
+    if (dom.topPresetPill) {
+      dom.topPresetPill.addEventListener('click', function () {
+        activateTab('frame');
+        dom.tabScroll.scrollTop = 0;
+      });
+    }
+    if (dom.topSaveTpl) dom.topSaveTpl.addEventListener('click', function () { saveDraftNow(true); });
+    if (dom.topExportBtn) dom.topExportBtn.addEventListener('click', openExport);
+    if (dom.moreBtn && dom.moreMenu) {
+      dom.moreBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        toggleMoreMenu(dom.moreMenu.hidden);
+      });
+      dom.moreMenu.addEventListener('click', function (e) {
+        var item = e.target && e.target.closest ? e.target.closest('[data-menu]') : null;
+        if (!item) return;
+        var action = item.getAttribute('data-menu');
+        toggleMoreMenu(false);
+        if (action === 'import') dom.fileInput.click();
+        else if (action === 'save') saveDraftNow(true);
+        else if (action === 'saved') activateTab('saved');
+        else if (action === 'reset') { resetView(true); if (state.photo) toast('构图已重置'); }
+        else if (action === 'remove') clearCurrentPhoto();
+      });
+      document.addEventListener('pointerdown', function (e) {
+        if (dom.moreMenu.hidden) return;
+        var t = e.target;
+        if (t && t.closest && (t.closest('#moreMenu') || t.closest('#moreBtn'))) return;
+        toggleMoreMenu(false);
+      });
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && !dom.moreMenu.hidden) toggleMoreMenu(false);
+      });
+      window.addEventListener('resize', function () { if (!dom.moreMenu.hidden) toggleMoreMenu(false); });
+      dom.tabScroll.addEventListener('scroll', function () { if (!dom.moreMenu.hidden) toggleMoreMenu(false); }, { passive: true });
+    }
     dom.fileInput.addEventListener('change', function () {
       var file = dom.fileInput.files && dom.fileInput.files[0];
       dom.fileInput.value = '';
