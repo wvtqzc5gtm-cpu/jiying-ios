@@ -73,11 +73,11 @@
             <h2>相框模板</h2>
             <span class="sec-sub" id="presetState">经典</span>
           </div>
-          <div class="preset-cats" id="presetGroups" role="group" aria-label="相框品类"></div>
+          <div class="preset-groups" id="presetGroups" role="group" aria-label="相框模板"></div>
 
           <div class="tip-card">
             <span class="tip-dot" aria-hidden="true"></span>
-            <p>选好相框后，在预览里<strong>拖动照片</strong>调整构图；顶部胶囊可<strong>撤销</strong>；手机上面板<strong>向上拖到顶</strong>看更多设置，底部可切换 模板 / 布局 / 内容 / 样式 / 存档。</p>
+            <p>相框不只拍立得：<strong>照片外</strong>（展签、银盐、留白、素描…）、<strong>照片内</strong>（液态玻璃、署名、印记、片尾…）都可一键套用；顶部<strong>拖动照片</strong>调构图，调好后点<strong>存模板</strong>会存进「我的」。</p>
           </div>
         </section>
 
@@ -102,15 +102,24 @@
           <div class="zone-pane" data-zone="inside" hidden>
             <div class="inside-pos-card">
               <div class="inside-pos-row">
-                <div class="inside-pos-col">
-                  <button class="chip-btn" type="button" data-hpos="top">顶部</button>
-                  <button class="chip-btn" type="button" data-hpos="center">正中</button>
-                  <button class="chip-btn" type="button" data-hpos="bottom">底部</button>
+                <div class="pos-grid-col">
+                  <div class="pos-caption">九宫格定位</div>
+                  <div class="pos-grid" id="insidePosGrid" role="group" aria-label="照片内位置">
+                    <button class="pos-btn" type="button" data-hpos="left" data-vpos="top" aria-pressed="false">左上</button>
+                    <button class="pos-btn" type="button" data-hpos="center" data-vpos="top" aria-pressed="false">中上</button>
+                    <button class="pos-btn" type="button" data-hpos="right" data-vpos="top" aria-pressed="false">右上</button>
+                    <button class="pos-btn" type="button" data-hpos="left" data-vpos="middle" aria-pressed="false">左中</button>
+                    <button class="pos-btn" type="button" data-hpos="center" data-vpos="middle" aria-pressed="false">正中</button>
+                    <button class="pos-btn" type="button" data-hpos="right" data-vpos="middle" aria-pressed="false">右中</button>
+                    <button class="pos-btn is-active" type="button" data-hpos="left" data-vpos="bottom" aria-pressed="true">左下</button>
+                    <button class="pos-btn" type="button" data-hpos="center" data-vpos="bottom" aria-pressed="false">中下</button>
+                    <button class="pos-btn" type="button" data-hpos="right" data-vpos="bottom" aria-pressed="false">右下</button>
+                  </div>
                 </div>
                 <div class="inside-pos-fields">
                   <div class="slider-row">
-                    <div class="slider-head"><label for="wmHPost">水平</label><output id="wmHPostVal">铺满</output></div>
-                    <input class="range" id="wmHPost" type="range" min="60" max="100" step="1" value="100">
+                    <div class="slider-head"><label for="wmHPos">水平</label><output id="wmHPosVal">0%</output></div>
+                    <input class="range" id="wmHPos" type="range" min="0" max="100" step="1" value="0">
                   </div>
                   <div class="slider-row">
                     <div class="slider-head"><label for="wmVPos">垂直</label><output id="wmVPosVal">100%</output></div>
@@ -151,6 +160,12 @@
             <span class="row-text"><b>胶片日期印</b><span class="row-sub">印在照片右下角的橙色日期</span></span>
             <input class="date-chip-input mono-input" id="dateStampText" type="text" maxlength="14" placeholder="26 11 08" autocomple="off" autocomplete="off" spellcheck="false" disabled aria-label="胶片日期章文字">
             <button class="switch" id="dateStampSwitch" type="button" role="switch" aria-checked="false" aria-label="显示胶片日期章"><span></span></button>
+          </div>
+
+          <div class="row-card">
+            <span class="row-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16"/><path d="M7 8h10M7 16h6"/></svg></span>
+            <span class="row-text"><b>内容分隔线</b><span class="row-sub">机型标题与拍摄参数之间加一条细分隔线</span></span>
+            <button class="switch" id="dividerSwitch" type="button" role="switch" aria-checked="false" aria-label="显示内容分隔线"><span></span></button>
           </div>
 
           <div class="field-group">
@@ -275,6 +290,17 @@
               <div class="ratio-grid" id="ratioChips"></div>
             </div>
             <div class="field-group">
+              <div class="field-label">
+                <span>相框质感</span>
+                <span class="field-hint">平板 / 内嵌阴影 / 拍立得压痕</span>
+              </div>
+              <div class="segmented seg-wide" id="qualitySeg" role="group" aria-label="相框质感">
+                <button type="button" data-quality="flat">平坦</button>
+                <button type="button" data-quality="inset">内嵌</button>
+                <button type="button" data-quality="emboss">拍立得压痕</button>
+              </div>
+            </div>
+            <div class="field-group">
               <div class="input-label">边角与背景</div>
               <div class="shape-row">
                 <div class="segmented" id="shapeSeg" role="group" aria-label="画框形状">
@@ -391,7 +417,7 @@
             <span class="top-pill-name" id="topPresetName">经典</span>
             <i class="top-pill-dot" id="topPresetDot" hidden aria-hidden="true"></i>
           </button>
-          <button class="top-pill top-save" id="topSaveTpl" type="button" title="把当前照片与设置存进本机存档">
+          <button class="top-pill top-save" id="topSaveTpl" type="button" title="把当前相框、布局与水印存为我的模板">
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
             <span>存模板</span>
           </button>

@@ -116,6 +116,13 @@
     { id: 'glass', label: '液态玻璃' }
   ];
 
+  var QUALITY_OPTIONS = [
+    { id: 'flat', label: '平坦' },
+    { id: 'inset', label: '内嵌' },
+    { id: 'emboss', label: '拍立得压痕' }
+  ];
+
+  var MY_TPL_KEY = 'links.tpls.v1';
   var SLOT_KEYS = ['title', 'specs', 'date', 'none'];
   var SLOT_LABELS = { title: '机型', specs: '拍摄参数', date: '拍摄日期', none: '不显示' };
   var SLOT_NAMES = { tl: '左上', bl: '左下', tr: '右侧', br: '右下' };
@@ -138,6 +145,7 @@
   var styleSub = 'font';
   var renderQueued = false;
   var saveTimer = 0;
+  var prefsSavedAt = 0;            // 偏好最近一次落盘时间，用于避免旧草稿快照覆盖更新的偏好
   var toastTimer = 0;
   var dragState = null;
   var dragDepth = 0;
@@ -147,7 +155,9 @@
   var exportSeq = 0;
   var installPrompt = null;
   var presetOpenCat = null;
-  var PRESET_CAT_EN = { instant: 'INSTANT', film: 'FILM', gallery: 'GALLERY', material: 'MATERIAL', brand: 'BRAND' };
+  var presetFilter = 'all';
+  var myTemplates = [];
+  var PRESET_CAT_EN = { outside: 'OUTSIDE', inside: 'INSIDE', instant: 'INSTANT', film: 'FILM', gallery: 'GALLERY', material: 'MATERIAL', brand: 'BRAND', mine: 'MY TEMPLATES' };
   var CAT_CHEVRON = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6.2l4 4 4-4"/></svg>';
   var TAB_ORDER = ['frame', 'layout', 'content', 'style', 'saved'];
 
@@ -187,11 +197,32 @@
 
   function frameFromPreset(id) {
     var p = JY.PRESETS[id] || JY.PRESETS.classic;
+    if (p.mine && p.data && p.data.frame) {
+      var mf = p.data.frame;
+      var mineFrame = {
+        preset: p.id, paper: mf.paper, margin: mf.margin, top: mf.top, bottom: mf.bottom,
+        radius: mf.radius, grain: mf.grain, typeScale: mf.typeScale,
+        accent: mf.accent || JY.DEFAULT_ACCENT, deco: cloneDeco(mf.deco),
+        outline: mf.outline || 'auto',
+        shape: (mf.shape === 'square' || mf.shape === 'circle') ? mf.shape : 'round',
+        blurBg: mf.blurBg === true,
+        texture: typeof mf.texture === 'string' ? mf.texture : 'auto',
+        textureStrength: isNum(mf.textureStrength) ? clampNum(mf.textureStrength, 0, 1) : 0.7,
+        quality: typeof mf.quality === 'string' ? mf.quality : 'flat'
+      };
+      if (typeof mf.alpha === 'number') mineFrame.alpha = mf.alpha;
+      if (mf.inkDark === true) mineFrame.inkDark = true;
+      return mineFrame;
+    }
     var frame = {
       preset: p.id, paper: p.paper, margin: p.margin, top: p.top, bottom: p.bottom,
       radius: p.radius, grain: p.grain, typeScale: p.typeScale,
       accent: p.accent || JY.DEFAULT_ACCENT, deco: cloneDeco(p.deco),
-      outline: 'auto', shape: 'round', blurBg: false, texture: 'auto', textureStrength: 0.7
+      outline: 'auto', shape: (p.shape === 'square' || p.shape === 'circle') ? p.shape : 'round',
+      blurBg: false,
+      texture: typeof p.texture === 'string' ? p.texture : 'auto',
+      textureStrength: typeof p.textureStrength === 'number' ? clampNum(p.textureStrength, 0, 1) : 0.7,
+      quality: typeof p.quality === 'string' ? p.quality : 'flat'
     };
     if (typeof p.alpha === 'number') frame.alpha = p.alpha;
     if (p.inkDark) frame.inkDark = true;
@@ -213,9 +244,9 @@
       layout: {
         zone: 'outside', mark: 'none', markIn: 'none',
         text: 'classic', textIn: 'simple-left',
-        hWidth: 100, vPos: 100
+        hWidth: 100, hPos: 0, vPos: 100
       },
-      content: { slots: { tl: 'title', bl: 'specs', tr: 'none', br: 'none' } },
+      content: { slots: { tl: 'title', bl: 'specs', tr: 'none', br: 'none' }, divider: false },
       dateStamp: { on: false, text: '' },
       exp: { bg: 'cream', format: 'png', longEdge: 3072 }
     };
@@ -239,32 +270,27 @@
     if (prefs.frame && typeof prefs.frame === 'object') {
       var pf = prefs.frame;
       var base = JY.PRESETS[pf.preset];
-      if (base) {
-        s.frame = frameFromPreset(pf.preset);
-      } else {
-        s.frame.preset = 'custom';
-        if (isHexColor(pf.paper)) s.frame.paper = pf.paper.toLowerCase();
-        if (isNum(pf.margin)) s.frame.margin = clampNum(pf.margin, 0.03, 0.12);
-        if (isNum(pf.top)) s.frame.top = clampNum(pf.top, 0.03, 0.12);
-        else if (isNum(pf.margin)) s.frame.top = clampNum(pf.margin, 0.03, 0.12);
-        if (isNum(pf.bottom)) s.frame.bottom = clampNum(pf.bottom, 0.12, 0.36);
-        if (isNum(pf.radius)) s.frame.radius = clampNum(pf.radius, 0, 0.06);
-        if (isNum(pf.grain)) s.frame.grain = clampNum(pf.grain, 0, 1);
-        if (isNum(pf.typeScale)) s.frame.typeScale = clampNum(pf.typeScale, 0.6, 1.2);
-        if (isHexColor(pf.accent)) s.frame.accent = pf.accent.toLowerCase();
-        if (isNum(pf.alpha)) s.frame.alpha = clampNum(pf.alpha, 0.15, 1);
-        if (pf.inkDark === true) s.frame.inkDark = true;
-        if (pf.deco && typeof pf.deco === 'object') s.frame.deco = cloneDeco(pf.deco);
-      }
-    }
+      if (base) s.frame = frameFromPreset(pf.preset);
+      else { s.frame = frameFromPreset('classic'); s.frame.preset = 'custom'; }
 
-    if (prefs.frame && typeof prefs.frame === 'object') {
-      var pf2 = prefs.frame;
-      if (pf2.shape === 'square' || pf2.shape === 'round' || pf2.shape === 'circle') s.frame.shape = pf2.shape;
-      if (pf2.blurBg === true) s.frame.blurBg = true;
-      if (typeof pf2.texture === 'string' && TEXTURE_OPTIONS.some(function (t) { return t.id === pf2.texture; })) s.frame.texture = pf2.texture;
-      if (isNum(pf2.textureStrength)) s.frame.textureStrength = clampNum(pf2.textureStrength, 0, 1);
-      if (typeof pf2.outline === 'string' && FRAME_STYLE_OPTIONS.some(function (t) { return t.id === pf2.outline; })) s.frame.outline = pf2.outline;
+      if (isHexColor(pf.paper)) s.frame.paper = pf.paper.toLowerCase();
+      if (isNum(pf.margin)) s.frame.margin = clampNum(pf.margin, 0.02, 0.2);
+      if (isNum(pf.top)) s.frame.top = clampNum(pf.top, 0.02, 0.2);
+      else if (isNum(pf.margin)) s.frame.top = clampNum(pf.margin, 0.02, 0.2);
+      if (isNum(pf.bottom)) s.frame.bottom = clampNum(pf.bottom, 0.02, 0.4);
+      if (isNum(pf.radius)) s.frame.radius = clampNum(pf.radius, 0, 0.08);
+      if (isNum(pf.grain)) s.frame.grain = clampNum(pf.grain, 0, 1);
+      if (isNum(pf.typeScale)) s.frame.typeScale = clampNum(pf.typeScale, 0.6, 1.2);
+      if (isHexColor(pf.accent)) s.frame.accent = pf.accent.toLowerCase();
+      if (isNum(pf.alpha)) s.frame.alpha = clampNum(pf.alpha, 0.15, 1);
+      if (pf.inkDark === true) s.frame.inkDark = true;
+      if (pf.deco && typeof pf.deco === 'object') s.frame.deco = cloneDeco(pf.deco);
+      if (typeof pf.quality === 'string' && QUALITY_OPTIONS.some(function (q) { return q.id === pf.quality; })) s.frame.quality = pf.quality;
+      if (pf.shape === 'square' || pf.shape === 'round' || pf.shape === 'circle') s.frame.shape = pf.shape;
+      if (pf.blurBg === true) s.frame.blurBg = true;
+      if (typeof pf.texture === 'string' && TEXTURE_OPTIONS.some(function (t) { return t.id === pf.texture; })) s.frame.texture = pf.texture;
+      if (isNum(pf.textureStrength)) s.frame.textureStrength = clampNum(pf.textureStrength, 0, 1);
+      if (typeof pf.outline === 'string' && FRAME_STYLE_OPTIONS.some(function (t) { return t.id === pf.outline; })) s.frame.outline = pf.outline;
     }
 
     if (prefs.crop && typeof prefs.crop.ratio === 'string' && Object.prototype.hasOwnProperty.call(JY.RATIOS, prefs.crop.ratio)) {
@@ -274,20 +300,24 @@
     if (prefs.layout && typeof prefs.layout === 'object') {
       var pl = prefs.layout;
       if (pl.zone === 'inside' || pl.zone === 'outside') s.layout.zone = pl.zone;
-      if (typeof pl.mark === 'string') s.layout.mark = pl.mark;
-      if (typeof pl.markIn === 'string') s.layout.markIn = pl.markIn;
-      if (typeof pl.text === 'string') s.layout.text = pl.text;
-      if (typeof pl.textIn === 'string') s.layout.textIn = pl.textIn;
+      if (typeof pl.mark === 'string' && LAYOUT_MARK.outside.some(function (o) { return o.id === pl.mark; })) s.layout.mark = pl.mark;
+      if (typeof pl.markIn === 'string' && LAYOUT_MARK.inside.some(function (o) { return o.id === pl.markIn; })) s.layout.markIn = pl.markIn;
+      if (typeof pl.text === 'string' && LAYOUT_TEXT.outside.some(function (o) { return o.id === pl.text; })) s.layout.text = pl.text;
+      if (typeof pl.textIn === 'string' && LAYOUT_TEXT.inside.some(function (o) { return o.id === pl.textIn; })) s.layout.textIn = pl.textIn;
       if (isNum(pl.hWidth)) s.layout.hWidth = clampNum(pl.hWidth, 50, 100);
+      if (isNum(pl.hPos)) s.layout.hPos = clampNum(pl.hPos, 0, 100);
       if (isNum(pl.vPos)) s.layout.vPos = clampNum(pl.vPos, 0, 100);
     }
 
-    if (prefs.content && prefs.content.slots && typeof prefs.content.slots === 'object') {
-      ['tl', 'bl', 'tr', 'br'].forEach(function (k) {
-        var sv = prefs.content.slots[k];
-        if (sv === 'mark') s.content.slots[k] = 'none';       // 标志已统一交给「布局」管理
-        else if (SLOT_KEYS.indexOf(sv) >= 0) s.content.slots[k] = sv;
-      });
+    if (prefs.content && typeof prefs.content === 'object') {
+      if (prefs.content.slots && typeof prefs.content.slots === 'object') {
+        ['tl', 'bl', 'tr', 'br'].forEach(function (k) {
+          var sv = prefs.content.slots[k];
+          if (sv === 'mark') s.content.slots[k] = 'none';       // 标志已统一交给「布局」管理
+          else if (SLOT_KEYS.indexOf(sv) >= 0) s.content.slots[k] = sv;
+        });
+      }
+      if (prefs.content.divider === true) s.content.divider = true;
     }
 
     if (prefs.wm && typeof prefs.wm === 'object') {
@@ -301,6 +331,22 @@
       if (typeof pw.specFont === 'string' && (pw.specFont === 'auto' || JY.FONTS[pw.specFont])) s.wm.specFont = pw.specFont;
       if (PROTECT_OPTIONS.some(function (o) { return o.id === pw.protect; })) s.wm.protect = pw.protect;
       if (isNum(pw.opacity)) s.wm.opacity = clampNum(pw.opacity, 0.3, 1);
+      if (typeof pw.title === 'string') s.wm.title = pw.title.slice(0, 80);
+      if (typeof pw.caption === 'string') s.wm.caption = pw.caption.slice(0, 60);
+      if (typeof pw.captionOn === 'boolean') s.wm.captionOn = pw.captionOn;
+      if (pw.params && typeof pw.params === 'object') {
+        PARAM_DEFS.forEach(function (def) {
+          var it = pw.params[def.key];
+          if (it && typeof it === 'object') {
+            s.wm.params[def.key] = { on: !!it.on, value: typeof it.value === 'string' ? it.value.slice(0, 60) : '' };
+          }
+        });
+      }
+    }
+
+    if (prefs.dateStamp && typeof prefs.dateStamp === 'object') {
+      s.dateStamp.on = prefs.dateStamp.on === true;
+      if (typeof prefs.dateStamp.text === 'string') s.dateStamp.text = prefs.dateStamp.text.slice(0, 20);
     }
 
     if (prefs.exp && typeof prefs.exp === 'object') {
@@ -316,6 +362,11 @@
     clearTimeout(saveTimer);
     saveTimer = setTimeout(function () {
       try {
+        var wmParams = {};
+        PARAM_DEFS.forEach(function (def) {
+          var it = state.wm.params[def.key] || {};
+          wmParams[def.key] = { on: !!it.on, value: typeof it.value === 'string' ? it.value : '' };
+        });
         var data = {
           frame: {
             preset: state.frame.preset, paper: state.frame.paper, margin: state.frame.margin,
@@ -324,24 +375,33 @@
             accent: state.frame.accent, alpha: state.frame.alpha, inkDark: state.frame.inkDark,
             deco: state.frame.deco,
             outline: state.frame.outline, shape: state.frame.shape, blurBg: state.frame.blurBg,
-            texture: state.frame.texture, textureStrength: state.frame.textureStrength
+            texture: state.frame.texture, textureStrength: state.frame.textureStrength,
+            quality: state.frame.quality || 'flat'
           },
           crop: { ratio: state.crop.ratio },
           wm: {
             style: state.wm.style, align: state.wm.align, size: state.wm.size, ink: state.wm.ink,
             titleFont: state.wm.titleFont, specFont: state.wm.specFont, brand: state.wm.brand || '',
-            protect: state.wm.protect, opacity: state.wm.opacity
+            protect: state.wm.protect, opacity: state.wm.opacity,
+            title: state.wm.title || '', captionOn: !!state.wm.captionOn, caption: state.wm.caption || '',
+            params: wmParams
           },
           layout: {
             zone: state.layout.zone, mark: state.layout.mark, markIn: state.layout.markIn,
             text: state.layout.text, textIn: state.layout.textIn,
-            hWidth: state.layout.hWidth, vPos: state.layout.vPos
+            hWidth: state.layout.hWidth, hPos: state.layout.hPos, vPos: state.layout.vPos
           },
-          content: { slots: { tl: state.content.slots.tl, bl: state.content.slots.bl, tr: state.content.slots.tr, br: state.content.slots.br } },
+          content: {
+            slots: { tl: state.content.slots.tl, bl: state.content.slots.bl, tr: state.content.slots.tr, br: state.content.slots.br },
+            divider: !!state.content.divider
+          },
+          dateStamp: { on: !!state.dateStamp.on, text: state.dateStamp.text || '' },
           exp: { bg: state.exp.bg, format: state.exp.format, longEdge: state.exp.longEdge },
-          autoSave: autoSaveOn
+          autoSave: autoSaveOn,
+          savedAt: Date.now()
         };
         window.localStorage.setItem(PREF_KEY, JSON.stringify(data));
+        prefsSavedAt = data.savedAt;
         commitHistory();
       } catch (err) { /* 无痕模式或存储空间不足时忽略 */ }
       scheduleDraftSave();
@@ -403,7 +463,19 @@
     return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
   }
 
+  function presetDisplay(p) {
+    if (p && p.mine && p.data && p.data.frame) {
+      var f = p.data.frame;
+      return {
+        paper: f.paper, margin: f.margin, top: f.top, bottom: f.bottom, radius: f.radius,
+        alpha: f.alpha, inkDark: f.inkDark, accent: f.accent, deco: f.deco
+      };
+    }
+    return p || {};
+  }
+
   function presetThumbStyle(p) {
+    p = presetDisplay(p);
     var m = (p.margin * 170).toFixed(1);
     var t = ((p.top != null ? p.top : p.margin) * 170).toFixed(1);
     var b = (p.bottom * 138).toFixed(1);
@@ -425,6 +497,7 @@
   }
 
   function presetThumbAttrs(p) {
+    p = presetDisplay(p);
     var attrs = '';
     var d = p.deco || {};
     if (d.band && d.band.color) attrs += ' data-band="' + (d.band.side === 'top' ? 'top' : 'bottom') + '"';
@@ -442,145 +515,149 @@
     return attrs;
   }
 
+  function presetIsInside(p) {
+    return !!(p && (p.group === 'inside' || (p.layout && p.layout.zone === 'inside') || (p.mine && p.data && p.data.layout && p.data.layout.zone === 'inside')));
+  }
+
   function presetCardHtml(id) {
     var p = JY.PRESETS[id];
-    return '<button class="preset-card" type="button" data-preset="' + id + '" aria-pressed="false" title="' + p.name + ' · ' + p.en + '">' +
-      '<span class="p-well"><span class="p-thumb"' + presetThumbAttrs(p) + ' style="' + presetThumbStyle(p) + '"></span></span>' +
-      '<span class="preset-name">' + p.name + '</span>' +
-      '<span class="preset-en">' + p.en + '</span>' +
-      '</button>';
+    var inside = presetIsInside(p);
+    var mine = p.group === 'mine' || p.mine;
+    return '<div class="tpl-cell">' +
+      '<button class="preset-card" type="button" data-preset="' + id + '" aria-pressed="false" title="' + p.name + ' · ' + (p.en || '') + '">' +
+        '<span class="p-well"><span class="p-thumb"' + presetThumbAttrs(p) + ' style="' + presetThumbStyle(p) + '"></span>' +
+          (inside ? '<span class="tpl-tag">照片内</span>' : '') +
+        '</span>' +
+        '<span class="preset-name">' + p.name + '</span>' +
+        '<span class="preset-en">' + (p.en || '') + '</span>' +
+      '</button>' +
+      (mine ? '<button class="tpl-del" type="button" data-del-tpl="' + id + '" aria-label="删除模板 ' + p.name + '">×</button>' : '') +
+    '</div>';
   }
 
-  function presetCatCount(catId) {
-    var n = 0;
-    JY.PRESET_IDS.forEach(function (id) { if (JY.PRESETS[id].group === catId) n++; });
-    return n;
-  }
+  /* ---------------- 模板库：分类筛选 / 我的模板 ---------------- */
 
-  function presetCatSub(catId, open) {
-    return presetCatCount(catId) + ' 款 · ' + (open ? '点标题收起' : '左右滑动选择');
-  }
-
-  function updateStripFades() {
-    if (!dom.presetGroups) return;
-    $$('.preset-cat', dom.presetGroups).forEach(function (sec) {
-      if (sec.classList.contains('is-open')) {
-        sec.classList.remove('has-more-left', 'has-more-right');
-        return;
-      }
-      var grid = sec.querySelector('.preset-grid');
-      if (!grid) return;
-      var max = grid.scrollWidth - grid.clientWidth;
-      sec.classList.toggle('has-more-left', grid.scrollLeft > 2);
-      sec.classList.toggle('has-more-right', max > 2 && grid.scrollLeft < max - 2);
+  function presetFilterIds(filter) {
+    return JY.PRESET_IDS.filter(function (id) {
+      var p = JY.PRESETS[id];
+      if (!p) return false;
+      if (!filter || filter === 'all') return true;
+      return p.group === filter;
     });
   }
 
-  function revealActivePreset(smooth) {
-    if (!dom.presetGroups) return;
-    var card = dom.presetGroups.querySelector('.preset-card.is-active');
-    if (!card) return;
-    var grid = card.closest('.preset-grid');
-    var sec = card.closest('.preset-cat');
-    if (!grid || !sec || sec.classList.contains('is-open')) return;
-    if (grid.scrollWidth <= grid.clientWidth + 2) return;
-    var cr = card.getBoundingClientRect();
-    var gr = grid.getBoundingClientRect();
-    if (!cr.width || !gr.width) return;
-    var left = cr.left - gr.left + grid.scrollLeft;
-    var right = left + cr.width;
-    var pad = 12;
-    var viewL = grid.scrollLeft;
-    var viewR = viewL + grid.clientWidth;
-    if (left >= viewL + pad && right <= viewR - pad) return;
-    var target = Math.max(0, Math.min(grid.scrollWidth - grid.clientWidth, left - (grid.clientWidth - cr.width) / 2));
-    if (typeof grid.scrollTo === 'function') grid.scrollTo({ left: target, behavior: smooth ? 'smooth' : 'auto' });
-    else grid.scrollLeft = target;
+  function loadMyTemplates() {
+    myTemplates = [];
+    var arr = [];
+    try { arr = JSON.parse(window.localStorage.getItem(MY_TPL_KEY) || '[]'); } catch (err) { arr = []; }
+    if (!Array.isArray(arr)) arr = [];
+    arr.forEach(function (t) {
+      if (!t || !t.id || !t.data || !t.data.frame) return;
+      if (JY.PRESETS[t.id] && !JY.PRESETS[t.id].mine) return;
+      JY.PRESETS[t.id] = { id: t.id, name: String(t.name || '我的模板').slice(0, 16), en: 'MY TEMPLATE', group: 'mine', mine: true, data: t.data };
+      if (JY.PRESET_IDS.indexOf(t.id) < 0) JY.PRESET_IDS.push(t.id);
+      myTemplates.push(t);
+    });
   }
 
-  function setCatOpen(catId, open, opts) {
-    opts = opts || {};
-    if (!dom.presetGroups) return;
-    var openedSec = null;
-    $$('.preset-cat', dom.presetGroups).forEach(function (sec) {
-      var id = sec.getAttribute('data-cat');
-      var want = !!open && id === catId;
-      var head = sec.querySelector('.preset-cat-head');
-      var sub = sec.querySelector('[data-sub]');
-      sec.classList.toggle('is-open', want);
-      if (head) head.setAttribute('aria-expanded', want ? 'true' : 'false');
-      if (sub) sub.textContent = presetCatSub(id, want);
-      if (want) openedSec = sec;
-    });
-    presetOpenCat = openedSec ? catId : null;
-    if (openedSec) {
-      // 展开后把品类标题滚到面板可视区顶部附近，避免展开内容被挤出屏
-      var tr = dom.tabScroll.getBoundingClientRect();
-      var sr = openedSec.getBoundingClientRect();
-      if (sr.top < tr.top + 6) dom.tabScroll.scrollTop -= (tr.top + 6 - sr.top);
-    }
-    updateStripFades();
-    if (openedSec) {
-      var act = openedSec.querySelector('.preset-card.is-active');
-      if (act) {
-        var tr2 = dom.tabScroll.getBoundingClientRect();
-        var ar = act.getBoundingClientRect();
-        if (ar.top > tr2.bottom - 24) {
-          dom.tabScroll.scrollTop += Math.min(ar.top - tr2.top - 80, 260);
-        }
+  function persistMyTemplates() {
+    try { window.localStorage.setItem(MY_TPL_KEY, JSON.stringify(myTemplates)); } catch (err) { /* ignore */ }
+  }
+
+  function snapshotForTemplate() {
+    var f = state.frame;
+    var frame = {
+      preset: '__mine__', paper: f.paper, margin: f.margin, top: f.top, bottom: f.bottom,
+      radius: f.radius, grain: f.grain, typeScale: f.typeScale, accent: f.accent,
+      alpha: f.alpha, inkDark: f.inkDark, deco: cloneDeco(f.deco),
+      outline: f.outline, shape: f.shape, blurBg: f.blurBg,
+      texture: f.texture, textureStrength: f.textureStrength, quality: f.quality || 'flat'
+    };
+    return {
+      frame: frame,
+      layout: {
+        zone: state.layout.zone, mark: state.layout.mark, markIn: state.layout.markIn,
+        text: state.layout.text, textIn: state.layout.textIn,
+        hWidth: state.layout.hWidth, hPos: state.layout.hPos, vPos: state.layout.vPos
+      },
+      content: {
+        slots: { tl: state.content.slots.tl, bl: state.content.slots.bl, tr: state.content.slots.tr, br: state.content.slots.br },
+        divider: !!state.content.divider
+      },
+      wm: {
+        style: state.wm.style, ink: state.wm.ink, size: state.wm.size,
+        titleFont: state.wm.titleFont, specFont: state.wm.specFont,
+        protect: state.wm.protect, opacity: state.wm.opacity
       }
-    } else {
-      revealActivePreset(true);
-    }
+    };
+  }
+
+  function saveMyTemplate() {
+    var id = 'mine-' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36);
+    var name = '我的模板 ' + (myTemplates.length + 1);
+    var tpl = { id: id, name: name, data: snapshotForTemplate() };
+    myTemplates.push(tpl);
+    persistMyTemplates();
+    JY.PRESETS[id] = { id: id, name: name, en: 'MY TEMPLATE', group: 'mine', mine: true, data: tpl.data };
+    if (JY.PRESET_IDS.indexOf(id) < 0) JY.PRESET_IDS.push(id);
+    state.frame.preset = id;
+    if (currentTab !== 'frame') activateTab('frame');
+    presetFilter = 'mine';
+    renderPresetPanel();
+    syncFrameUI();
+    scheduleSave();
+    toast('已存入「模板 → 我的」：' + name);
+  }
+
+  function deleteMyTemplate(id) {
+    var idx = -1;
+    for (var i = 0; i < myTemplates.length; i++) { if (myTemplates[i].id === id) { idx = i; break; } }
+    if (idx < 0) return;
+    myTemplates.splice(idx, 1);
+    persistMyTemplates();
+    delete JY.PRESETS[id];
+    var pi = JY.PRESET_IDS.indexOf(id);
+    if (pi >= 0) JY.PRESET_IDS.splice(pi, 1);
+    if (state.frame.preset === id) state.frame.preset = 'custom';
+    renderPresetPanel();
+    updatePresetIndicator();
+    scheduleSave();
+    toast('已删除模板');
+  }
+
+  function renderPresetPanel() {
+    if (!dom.presetGroups) return;
+    var groups = JY.PRESET_GROUPS.concat([{ id: 'mine', label: '我的' }]);
+    var chips = groups.map(function (g) {
+      var on = presetFilter === g.id;
+      return '<button class="pchip' + (on ? ' is-active' : '') + '" type="button" role="tab" aria-selected="' + (on ? 'true' : 'false') + '" data-pfilter="' + g.id + '">' + g.label + '</button>';
+    }).join('');
+    var ids = presetFilterIds(presetFilter);
+    var body = ids.length
+      ? '<div class="preset-grid tpl-grid">' + ids.map(presetCardHtml).join('') + '</div>'
+      : '<div class="tpl-empty"><b>还没有自己的模板</b><span>调好相框、布局或水印后，点顶部「存模板」或更多菜单里的「存为我的模板」，下次一点即用。</span></div>';
+    dom.presetGroups.innerHTML = '<div class="preset-chips" role="tablist" aria-label="模板分类">' + chips + '</div>' + body;
+    updatePresetIndicator();
   }
 
   function buildPresetGrid() {
-    var groups = JY.PRESET_GROUPS.filter(function (g) { return g.id !== 'all'; });
-    dom.presetGroups.innerHTML = groups.map(function (g) {
-      var ids = JY.PRESET_IDS.filter(function (id) { return JY.PRESETS[id].group === g.id; });
-      return '<section class="preset-cat" data-cat="' + g.id + '">' +
-        '<button class="preset-cat-head" type="button" data-cat="' + g.id + '" aria-expanded="false" aria-controls="catBody-' + g.id + '">' +
-          '<span class="cat-head-text">' +
-            '<span class="cat-title"><b>' + g.label + '</b><i>' + (PRESET_CAT_EN[g.id] || '') + '</i></span>' +
-            '<span class="cat-sub" data-sub>' + ids.length + ' 款 · 左右滑动选择</span>' +
-          '</span>' +
-          '<span class="cat-count" aria-hidden="true">' + ids.length + '</span>' +
-          '<span class="cat-arrow" aria-hidden="true">' + CAT_CHEVRON + '</span>' +
-        '</button>' +
-        '<div class="preset-cat-body" id="catBody-' + g.id + '">' +
-          '<div class="preset-grid" data-grid="' + g.id + '">' + ids.map(presetCardHtml).join('') + '</div>' +
-        '</div>' +
-      '</section>';
-    }).join('');
-
+    if (!dom.presetGroups) return;
     dom.presetGroups.addEventListener('click', function (e) {
       var t = e.target;
       if (!t || !t.closest) return;
-      var card = t.closest('.preset-card');
-      if (card) { selectPreset(card.getAttribute('data-preset')); return; }
-      var head = t.closest('.preset-cat-head');
-      if (head) {
-        var cat = head.getAttribute('data-cat');
-        setCatOpen(cat, presetOpenCat !== cat);
+      var del = t.closest('[data-del-tpl]');
+      if (del) { e.stopPropagation(); deleteMyTemplate(del.getAttribute('data-del-tpl')); return; }
+      var chip = t.closest('[data-pfilter]');
+      if (chip) {
+        presetFilter = chip.getAttribute('data-pfilter');
+        renderPresetPanel();
+        if (dom.tabScroll) dom.tabScroll.scrollTop = 0;
+        return;
       }
+      var card = t.closest('.preset-card');
+      if (card) selectPreset(card.getAttribute('data-preset'));
     });
-    dom.presetGroups.addEventListener('scroll', updateStripFades, true);
-    dom.presetGroups.addEventListener('wheel', function (e) {
-      // 桌面端：横向滚轮或 Shift+滚轮 可在折叠条上翻看
-      var t = e.target;
-      if (!t || !t.closest) return;
-      var grid = t.closest('.preset-cat:not(.is-open) .preset-grid');
-      if (!grid) return;
-      var d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : (e.shiftKey ? e.deltaY : 0);
-      if (!d) return;
-      grid.scrollLeft += d;
-      e.preventDefault();
-      updateStripFades();
-    }, { passive: false });
-    window.addEventListener('resize', updateStripFades);
-
-    updatePresetIndicator();
-    requestAnimationFrame(function () { revealActivePreset(false); updateStripFades(); });
+    renderPresetPanel();
   }
 
   function buildFontRow(container, key) {
@@ -875,16 +952,17 @@
     textGrid(dom.textGridOutside, lay.text);
     textGrid(dom.textGridInside, lay.textIn);
 
+    var hp = Math.round(clampNum(lay.hPos, 0, 100));
     var vp = Math.round(clampNum(lay.vPos, 0, 100));
-    $$('[data-hpos]').forEach(function (btn) {
-      var tgt = btn.getAttribute('data-hpos') === 'top' ? 0 : btn.getAttribute('data-hpos') === 'center' ? 50 : 100;
-      var on = Math.abs(tgt - vp) <= 2;
+    var hZone = hp <= 33 ? 'left' : hp >= 67 ? 'right' : 'center';
+    var vZone = vp <= 33 ? 'top' : vp >= 67 ? 'bottom' : 'middle';
+    $$('#insidePosGrid [data-hpos]').forEach(function (btn) {
+      var on = btn.getAttribute('data-hpos') === hZone && btn.getAttribute('data-vpos') === vZone;
       btn.classList.toggle('is-active', on);
       btn.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
+    if (dom.wmHPos) setRange(dom.wmHPos, hp, dom.wmHPosVal, hp + '%');
     if (dom.wmVPos) setRange(dom.wmVPos, vp, dom.wmVPosVal, vp + '%');
-    var hw = Math.round(clampNum(lay.hWidth, 50, 100));
-    if (dom.wmHPost) setRange(dom.wmHPost, hw, dom.wmHPostVal, hw >= 100 ? '铺满' : hw + '%');
     syncContentUI();
   }
 
@@ -899,12 +977,23 @@
   function selectFrameStyle(id) {
     if (!FRAME_STYLE_OPTIONS.some(function (t) { return t.id === id; })) return;
     if (id === 'auto') {
+      var keepA = {
+        shape: state.frame.shape, blurBg: state.frame.blurBg, quality: state.frame.quality || 'flat',
+        texture: state.frame.texture, textureStrength: state.frame.textureStrength
+      };
       if (JY.PRESETS[state.frame.preset]) state.frame = frameFromPreset(state.frame.preset);
       else state.frame.outline = 'auto';
+      state.frame.shape = keepA.shape || 'round';
+      state.frame.blurBg = keepA.blurBg === true && state.frame.shape !== 'square';
+      state.frame.quality = keepA.quality;
+      if (keepA.texture) state.frame.texture = keepA.texture;
+      if (isNum(keepA.textureStrength)) state.frame.textureStrength = keepA.textureStrength;
     } else {
       var v = FRAME_STYLE_VALUES[id];
       if (!v) return;
       var f = state.frame;
+      var keepShape = f.shape || 'round';
+      var keepQuality = f.quality || 'flat';
       f.preset = 'custom';
       f.outline = id;
       f.margin = v.margin;
@@ -914,7 +1003,9 @@
       f.deco = null;
       delete f.alpha;
       f.inkDark = false;
-      f.blurBg = false;
+      f.shape = keepShape;
+      f.quality = keepQuality;
+      f.blurBg = f.blurBg === true && keepShape !== 'square';
     }
     syncFrameUI();
     syncStyleUI();
@@ -938,6 +1029,14 @@
   function selectProtect(pid) {
     if (!PROTECT_OPTIONS.some(function (o) { return o.id === pid; })) return;
     state.wm.protect = pid;
+    syncStyleUI();
+    requestRender();
+    scheduleSave();
+  }
+
+  function selectQuality(qid) {
+    if (!QUALITY_OPTIONS.some(function (o) { return o.id === qid; })) return;
+    state.frame.quality = qid;
     syncStyleUI();
     requestRender();
     scheduleSave();
@@ -996,6 +1095,11 @@
       dom.blurBgBtn.classList.toggle('is-active', !!f.blurBg);
       dom.blurBgBtn.setAttribute('aria-pressed', f.blurBg ? 'true' : 'false');
     }
+    $$('#qualitySeg button').forEach(function (btn) {
+      var on = btn.getAttribute('data-quality') === (f.quality || 'flat');
+      btn.classList.toggle('is-active', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
   }
 
   function syncContentUI() {
@@ -1028,6 +1132,7 @@
       var needFill = !!state.photo && (parts.length < 2);
       dom.metaHint.hidden = !needFill;
     }
+    if (dom.dividerSwitch) dom.dividerSwitch.setAttribute('aria-checked', state.content.divider ? 'true' : 'false');
     var sh = wm.params.shutter && wm.params.shutter.value ? String(wm.params.shutter.value).trim() : '';
     $$('#shutterChips button').forEach(function (btn) {
       btn.classList.toggle('is-active', btn.getAttribute('data-shutter') === sh);
@@ -1136,10 +1241,70 @@
      状态变更：相框 / 水印 / 导出
      ====================================================================== */
 
+  function applyMineTemplateData(p) {
+    var d = p.data || {};
+    if (d.layout && typeof d.layout === 'object') {
+      ['zone', 'mark', 'markIn', 'text', 'textIn'].forEach(function (k) {
+        if (typeof d.layout[k] === 'string') state.layout[k] = d.layout[k];
+      });
+      ['hWidth', 'hPos', 'vPos'].forEach(function (k) { if (isNum(d.layout[k])) state.layout[k] = d.layout[k]; });
+    }
+    if (d.content && typeof d.content === 'object') {
+      if (d.content.slots) {
+        ['tl', 'bl', 'tr', 'br'].forEach(function (k) { if (SLOT_KEYS.indexOf(d.content.slots[k]) >= 0) state.content.slots[k] = d.content.slots[k]; });
+      }
+      state.content.divider = d.content.divider === true;
+    }
+    if (d.wm && typeof d.wm === 'object') {
+      if (JY.WM_STYLES[d.wm.style]) state.wm.style = d.wm.style;
+      if (['auto', 'ink', 'cream', 'orange'].indexOf(d.wm.ink) >= 0) state.wm.ink = d.wm.ink;
+      if (isNum(d.wm.size)) state.wm.size = clampNum(d.wm.size, 0.8, 1.3);
+      state.wm.titleFont = (typeof d.wm.titleFont === 'string') ? d.wm.titleFont : 'auto';
+      state.wm.specFont = (typeof d.wm.specFont === 'string') ? d.wm.specFont : 'auto';
+      if (PROTECT_OPTIONS.some(function (o) { return o.id === d.wm.protect; })) state.wm.protect = d.wm.protect;
+      if (isNum(d.wm.opacity)) state.wm.opacity = clampNum(d.wm.opacity, 0.3, 1);
+    }
+  }
+
+  function applyPresetConfig(id) {
+    var p = JY.PRESETS[id];
+    if (!p) return;
+    var prev = state.frame || {};
+    var keepShape = prev.shape || 'round';
+    var keepBlur = !!prev.blurBg;
+    state.frame = frameFromPreset(id);
+    if (p.mine && p.data) {
+      applyMineTemplateData(p);
+      return;
+    }
+    // 保留用户选过的画框形状 / 模糊背景，模板只决定相纸、留白与质感
+    if (keepShape === 'square' || keepShape === 'round' || keepShape === 'circle') state.frame.shape = keepShape;
+    state.frame.blurBg = keepBlur && state.frame.shape !== 'square';
+    if (p.group === 'inside') {
+      var layIn = { zone: 'inside', mark: 'none', markIn: 'none', text: 'classic', textIn: 'simple-left', hWidth: 100, hPos: 0, vPos: 100 };
+      if (p.layout) Object.keys(layIn).forEach(function (k) { if (p.layout[k] !== undefined) layIn[k] = p.layout[k]; });
+      state.layout = layIn;
+      if (p.wm) {
+        if (JY.WM_STYLES[p.wm.style]) state.wm.style = p.wm.style;
+        if (PROTECT_OPTIONS.some(function (o) { return o.id === p.wm.protect; })) state.wm.protect = p.wm.protect;
+        if (['auto', 'ink', 'cream', 'orange'].indexOf(p.wm.ink) >= 0) state.wm.ink = p.wm.ink;
+        if (isNum(p.wm.opacity)) state.wm.opacity = clampNum(p.wm.opacity, 0.3, 1);
+      }
+      state.wm.titleFont = 'auto';
+      state.wm.specFont = 'auto';
+    } else if (state.layout.zone === 'inside') {
+      state.layout.zone = 'outside';
+    }
+  }
+
   function selectPreset(id) {
     if (!JY.PRESETS[id]) return;
-    state.frame = frameFromPreset(id);
+    applyPresetConfig(id);
     syncFrameUI();
+    syncWmUI();
+    syncLayoutUI();
+    syncStyleUI();
+    syncContentUI();
     updateExportInfo();
     requestRender();
     scheduleSave();
@@ -1217,26 +1382,17 @@
 
   function updatePresetIndicator() {
     var f = state.frame;
-    if (!dom.presetGroups) return;
-    var activeCat = null;
-    $$('.preset-card', dom.presetGroups).forEach(function (btn) {
-      var active = btn.getAttribute('data-preset') === f.preset;
-      btn.classList.toggle('is-active', active);
-      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
-      if (active) {
-        var sec = btn.closest('.preset-cat');
-        if (sec) activeCat = sec.getAttribute('data-cat');
-      }
-    });
-    $$('.preset-cat', dom.presetGroups).forEach(function (sec) {
-      sec.classList.toggle('has-active', !!activeCat && sec.getAttribute('data-cat') === activeCat);
-    });
+    if (dom.presetGroups) {
+      $$('.preset-card', dom.presetGroups).forEach(function (btn) {
+        var active = btn.getAttribute('data-preset') === f.preset;
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      });
+    }
     var presetName = JY.PRESETS[f.preset] ? JY.PRESETS[f.preset].name : '自定义';
-    dom.presetState.textContent = presetName;
+    if (dom.presetState) dom.presetState.textContent = presetName;
     if (dom.topPresetName) dom.topPresetName.textContent = presetName;
     if (dom.topPresetDot) dom.topPresetDot.hidden = f.preset !== 'custom';
-    revealActivePreset(false);
-    updateStripFades();
   }
 
   function syncParamRow(key) {
@@ -1557,7 +1713,9 @@
       var count = countExifFields(info);
       state.photo.exifCount = count;
       resetWatermarkForExif(info);
-      if (opts.snapshot) applySnapshot(state, opts.snapshot);
+      // 启动时自动恢复草稿：若偏好比草稿更新，说明草稿快照已过期，保留较新的偏好
+      var staleSnap = opts.snapshotIfNewer && prefsSavedAt > (+opts.snapshotAt || 0) + 30;
+      if (opts.snapshot && !staleSnap) applySnapshot(state, opts.snapshot);
 
       showPhotoUI();
       syncZoomUI();
@@ -2036,7 +2194,7 @@
     if (name === 'layout') syncLayoutUI();
     if (name === 'style') syncStyleUI();
     if (name === 'content') syncContentUI();
-    if (name === 'frame') requestAnimationFrame(function () { revealActivePreset(false); updateStripFades(); });
+    if (name === 'frame') requestAnimationFrame(function () { renderPresetPanel(); });
   }
 
   /* ---------------- 标签页左右滑动切换 ---------------- */
@@ -2439,7 +2597,8 @@
         grain: state.frame.grain, typeScale: state.frame.typeScale, accent: state.frame.accent,
         alpha: state.frame.alpha, inkDark: state.frame.inkDark, deco: cloneDeco(state.frame.deco),
         outline: state.frame.outline, shape: state.frame.shape, blurBg: state.frame.blurBg,
-        texture: state.frame.texture, textureStrength: state.frame.textureStrength
+        texture: state.frame.texture, textureStrength: state.frame.textureStrength,
+        quality: state.frame.quality || 'flat'
       },
       crop: { ratio: state.crop.ratio },
       view: { zoom: state.view.zoom, panX: state.view.panX, panY: state.view.panY },
@@ -2453,9 +2612,12 @@
       layout: {
         zone: state.layout.zone, mark: state.layout.mark, markIn: state.layout.markIn,
         text: state.layout.text, textIn: state.layout.textIn,
-        hWidth: state.layout.hWidth, vPos: state.layout.vPos
+        hWidth: state.layout.hWidth, hPos: state.layout.hPos, vPos: state.layout.vPos
       },
-      content: { slots: { tl: state.content.slots.tl, bl: state.content.slots.bl, tr: state.content.slots.tr, br: state.content.slots.br } },
+      content: {
+        slots: { tl: state.content.slots.tl, bl: state.content.slots.bl, tr: state.content.slots.tr, br: state.content.slots.br },
+        divider: !!state.content.divider
+      },
       dateStamp: { on: !!state.dateStamp.on, text: state.dateStamp.text || '' },
       exp: { bg: state.exp.bg, format: state.exp.format, longEdge: state.exp.longEdge }
     };
@@ -2465,7 +2627,6 @@
     if (!snap || typeof snap !== 'object') return;
     applyPrefs(s, snap);
     if (snap.frame && typeof snap.frame === 'object') {
-      if (snap.frame.preset && JY.PRESETS[snap.frame.preset]) s.frame = frameFromPreset(snap.frame.preset);
       if (isNum(snap.frame.alpha)) s.frame.alpha = clampNum(snap.frame.alpha, 0.15, 1);
       if (snap.frame.inkDark === true) s.frame.inkDark = true;
     }
@@ -2596,7 +2757,7 @@
       var file;
       try { file = new File([blob], meta.name || 'draft.jpg', { type: blob.type || 'image/jpeg' }); }
       catch (err) { file = blob; }
-      return loadPhotoFromFile(file, { silent: true, keepTab: true, snapshot: meta.state, draftId: id, draftMeta: meta });
+      return loadPhotoFromFile(file, { silent: true, keepTab: true, snapshot: meta.state, draftId: id, draftMeta: meta, snapshotAt: meta.updatedAt || 0, snapshotIfNewer: !!opts.auto });
     }).then(function () {
       if (!state.photo || state.photo.draftId !== id) throw new Error('恢复未完成');
       state.photo.draftStored = true;
@@ -2698,7 +2859,7 @@
       if (currentTab === 'saved') renderDraftPanel();
       if (autoSaveOn && list.length) {
         draftRestoring = true;
-        restoreDraft(list[0].id, { silent: true }).then(function (ok) {
+        restoreDraft(list[0].id, { silent: true, auto: true }).then(function (ok) {
           draftRestoring = false;
           updateDraftNowUI();
           if (currentTab === 'saved') renderDraftPanel();
@@ -2811,10 +2972,13 @@
     dom.textGridOutside = $('textGridOutside');
     dom.markGridInside = $('markGridInside');
     dom.textGridInside = $('textGridInside');
-    dom.wmHPost = $('wmHPost');
-    dom.wmHPostVal = $('wmHPostVal');
+    dom.wmHPos = $('wmHPos');
+    dom.wmHPosVal = $('wmHPosVal');
     dom.wmVPos = $('wmVPos');
     dom.wmVPosVal = $('wmVPosVal');
+    dom.insidePosGrid = $('insidePosGrid');
+    dom.qualitySeg = $('qualitySeg');
+    dom.dividerSwitch = $('dividerSwitch');
     dom.styleSeg = $('styleSeg');
     dom.styleState = $('styleState');
     dom.protectSeg = $('protectSeg');
@@ -2870,8 +3034,10 @@
     state = freshState();
     var savedPrefs = readPrefs();
     applyPrefs(state, savedPrefs);
+    if (savedPrefs && isNum(savedPrefs.savedAt)) prefsSavedAt = savedPrefs.savedAt;
     if (savedPrefs && savedPrefs.autoSave === false) autoSaveOn = false;
 
+    loadMyTemplates();
     buildPresetGrid();
     buildPaperSwatches();
     buildRatioChips();
@@ -3031,7 +3197,7 @@
         dom.tabScroll.scrollTop = 0;
       });
     }
-    if (dom.topSaveTpl) dom.topSaveTpl.addEventListener('click', function () { saveDraftNow(true); });
+    if (dom.topSaveTpl) dom.topSaveTpl.addEventListener('click', function () { saveMyTemplate(); });
     if (dom.topExportBtn) dom.topExportBtn.addEventListener('click', openExport);
     if (dom.moreBtn && dom.moreMenu) {
       dom.moreBtn.addEventListener('click', function (e) {
@@ -3044,7 +3210,7 @@
         var action = item.getAttribute('data-menu');
         toggleMoreMenu(false);
         if (action === 'import') dom.fileInput.click();
-        else if (action === 'save') saveDraftNow(true);
+        else if (action === 'save') saveMyTemplate();
         else if (action === 'saved') activateTab('saved');
         else if (action === 'exportSettings') openSheet(dom.exportSheet);
         else if (action === 'reset') { resetView(true); if (state.photo) toast('构图已重置'); }
@@ -3234,15 +3400,29 @@
         btn.addEventListener('click', function () { selectZone(btn.getAttribute('data-zone')); });
       });
     }
-    $$('[data-hpos]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
+    if (dom.insidePosGrid) {
+      dom.insidePosGrid.addEventListener('click', function (e) {
+        var btn = e.target && e.target.closest ? e.target.closest('[data-hpos]') : null;
+        if (!btn) return;
         var h = btn.getAttribute('data-hpos');
-        state.layout.vPos = h === 'top' ? 0 : h === 'center' ? 50 : 100;
+        var v = btn.getAttribute('data-vpos');
+        state.layout.hPos = h === 'left' ? 0 : h === 'right' ? 100 : 50;
+        state.layout.vPos = v === 'top' ? 0 : v === 'bottom' ? 100 : 50;
         syncLayoutUI();
         requestRender();
         scheduleSave();
       });
-    });
+    }
+    if (dom.wmHPos) {
+      dom.wmHPos.addEventListener('input', function () {
+        var v = parseFloat(dom.wmHPos.value);
+        if (!isFinite(v)) return;
+        state.layout.hPos = v;
+        syncLayoutUI();
+        requestRender();
+        scheduleSave();
+      });
+    }
     if (dom.wmVPos) {
       dom.wmVPos.addEventListener('input', function () {
         var v = parseFloat(dom.wmVPos.value);
@@ -3253,15 +3433,18 @@
         scheduleSave();
       });
     }
-    if (dom.wmHPost) {
-      dom.wmHPost.addEventListener('input', function () {
-        var v = parseFloat(dom.wmHPost.value);
-        if (!isFinite(v)) return;
-        state.layout.hWidth = v;
-        dom.wmHPost.style.setProperty('--p', rangePercent(dom.wmHPost) + '%');
-        dom.wmHPostVal.textContent = v >= 100 ? '铺满' : Math.round(v) + '%';
+    if (dom.dividerSwitch) {
+      dom.dividerSwitch.addEventListener('click', function () {
+        state.content.divider = !state.content.divider;
+        syncContentUI();
         requestRender();
         scheduleSave();
+      });
+    }
+    if (dom.qualitySeg) {
+      dom.qualitySeg.addEventListener('click', function (e) {
+        var btn = e.target && e.target.closest ? e.target.closest('[data-quality]') : null;
+        if (btn) selectQuality(btn.getAttribute('data-quality'));
       });
     }
 

@@ -31,16 +31,16 @@
   var RATIOS = {
     original: null,
     '1:1': 1,
-    '4:3': 4 / 3,
+    '4:5': 4 / 5,
     '3:4': 3 / 4,
     '3:2': 3 / 2,
     '16:9': 16 / 9
   };
 
   var RATIO_OPTIONS = [
-    { id: 'original', label: '原图' },
+    { id: 'original', label: '原始' },
     { id: '1:1', label: '1:1' },
-    { id: '4:3', label: '4:3' },
+    { id: '4:5', label: '4:5' },
     { id: '3:4', label: '3:4' },
     { id: '3:2', label: '3:2' },
     { id: '16:9', label: '16:9' }
@@ -50,6 +50,8 @@
 
   var PRESET_GROUPS = [
     { id: 'all', label: '全部' },
+    { id: 'outside', label: '照片外' },
+    { id: 'inside', label: '照片内' },
     { id: 'instant', label: '拍立得' },
     { id: 'film', label: '胶片' },
     { id: 'gallery', label: '画册' },
@@ -58,14 +60,121 @@
   ];
 
   var PRESET_IDS = [
+    // 照片外 · 通用相框
+    'bense', 'whitebar', 'liubai', 'sumiao', 'yemu', 'zhanqian', 'lvji', 'yinyan', 'yubai', 'camlabel', 'instant', 'realinstant',
+    // 照片内 · 画面内文字/印记
+    'lglass', 'signature', 'onestamp', 'footer', 'credits',
+    // 拍立得
     'classic', 'wide', 'mini', 'square', 'polaroid',
+    // 胶片
     'filmstrip', 'slide', 'warm', 'mono', 'black', 'chrome', 'reala', 'velvia', 'acros', 'contact',
+    // 画册
     'gallery', 'print', 'thin', 'poster', 'canvas',
+    // 材质
     'frosted', 'frostglass', 'ice', 'holo', 'stamp', 'milk',
+    // 品牌
     'fujifilm', 'leica', 'nikon', 'canon', 'sony', 'hasselblad', 'ricoh', 'apple', 'lumix', 'olympus', 'pentax'
   ];
 
   var PRESETS = {
+    /* ---------- 照片外（通用相框，不局限于拍立得） ---------- */
+    bense: {
+      id: 'bense', name: '本色', en: 'TRUE TONE', group: 'outside',
+      paper: '#fbfaf7', margin: 0.03, top: 0.03, bottom: 0.088, radius: 0.004, grain: 0.08, typeScale: 0.78, accent: '#2c2c2c'
+    },
+    whitebar: {
+      id: 'whitebar', name: '经典白栏', en: 'WHITE BAR', group: 'outside',
+      paper: '#ffffff', margin: 0.06, top: 0.06, bottom: 0.265, radius: 0.008, grain: 0.14, typeScale: 0.98, accent: '#1f1f1f'
+    },
+    liubai: {
+      id: 'liubai', name: '留白', en: 'NEGATIVE SPACE', group: 'outside',
+      paper: '#faf8f3', margin: 0.1, top: 0.1, bottom: 0.17, radius: 0.004, grain: 0.18, typeScale: 0.76, accent: '#8b7c67'
+    },
+    sumiao: {
+      id: 'sumiao', name: '素描', en: 'SKETCH', group: 'outside',
+      paper: '#f3f0e8', margin: 0.07, top: 0.075, bottom: 0.215, radius: 0.002, grain: 0.5, typeScale: 0.86,
+      accent: '#3b3a36', texture: 'sand',
+      deco: { keyline: true, keylineColor: 'rgba(40,36,30,0.28)', keylineInset: 0.03 }
+    },
+    yemu: {
+      id: 'yemu', name: '夜幕', en: 'NIGHTFALL', group: 'outside',
+      paper: '#121417', margin: 0.064, top: 0.064, bottom: 0.235, radius: 0.012, grain: 0.26, typeScale: 1,
+      accent: '#f0a34a', inkDark: true
+    },
+    zhanqian: {
+      id: 'zhanqian', name: '展签', en: 'MUSEUM LABEL', group: 'outside',
+      paper: '#f6f4ef', margin: 0.085, top: 0.115, bottom: 0.22, radius: 0.002, grain: 0.16, typeScale: 0.76, accent: '#8a6a3c',
+      deco: {
+        badge: { text: 'EXHIBITION', sub: 'LINKS GALLERY', bg: '#20201e', color: '#f6f1e4' },
+        keyline: true, keylineColor: 'rgba(40,36,30,0.22)', keylineInset: 0.028
+      }
+    },
+    lvji: {
+      id: 'lvji', name: '旅记', en: 'TRAVEL NOTES', group: 'outside',
+      paper: '#f3ead8', margin: 0.068, top: 0.068, bottom: 0.25, radius: 0.018, grain: 0.4, typeScale: 0.94,
+      accent: '#c26a2d', texture: 'paper',
+      deco: { band: { color: '#c26a2d', height: 0.018, side: 'top', text: 'TRAVEL NOTES', textColor: 'rgba(255,250,240,0.92)' } }
+    },
+    yinyan: {
+      id: 'yinyan', name: '银盐', en: 'SILVER PRINT', group: 'outside',
+      paper: '#f1efe9', margin: 0.072, top: 0.072, bottom: 0.245, radius: 0.004, grain: 0.58, typeScale: 0.94,
+      accent: '#1c1c1c', texture: 'speckle'
+    },
+    yubai: {
+      id: 'yubai', name: '余白', en: 'MA', group: 'outside',
+      paper: '#fdfdfb', margin: 0.108, top: 0.105, bottom: 0.15, radius: 0.002, grain: 0.1, typeScale: 0.72, accent: '#6b6257'
+    },
+    camlabel: {
+      id: 'camlabel', name: '相机展签', en: 'CAMERA LABEL', group: 'outside',
+      paper: '#f7f5f0', margin: 0.07, top: 0.12, bottom: 0.225, radius: 0.006, grain: 0.2, typeScale: 0.88, accent: '#2f4b63',
+      deco: {
+        topLabel: { text: 'CAMERA EXHIBIT · LINKS', color: 'rgba(46,42,36,0.62)' },
+        keyline: true, keylineColor: 'rgba(46,42,36,0.24)', keylineInset: 0.03
+      }
+    },
+    instant: {
+      id: 'instant', name: '拍立得', en: 'INSTANT', group: 'outside',
+      paper: '#fbf8f1', margin: 0.062, top: 0.058, bottom: 0.29, radius: 0.006, grain: 0.28, typeScale: 1, accent: '#db562c'
+    },
+    realinstant: {
+      id: 'realinstant', name: '拟真拍立得', en: 'REAL POLAROID', group: 'outside',
+      paper: '#faf6ec', margin: 0.064, top: 0.06, bottom: 0.3, radius: 0.01, grain: 0.44, typeScale: 1.02,
+      accent: '#d9532b', texture: 'paper', quality: 'emboss',
+      deco: { frostGlow: true, glowColor: 'rgba(255,255,255,0.55)', keyline: true, keylineColor: 'rgba(120,100,70,0.16)', keylineInset: 0.024 }
+    },
+
+    /* ---------- 照片内（画面内文字 / 印记模板） ---------- */
+    lglass: {
+      id: 'lglass', name: '液态玻璃', en: 'LIQUID GLASS', group: 'inside',
+      paper: '#f8f9fb', margin: 0.045, top: 0.045, bottom: 0.065, radius: 0.03, grain: 0.05, typeScale: 0.9, accent: '#7fb6e8',
+      layout: { zone: 'inside', markIn: 'left-corner', textIn: 'simple-left', hPos: 0, vPos: 86 },
+      wm: { style: 'editorial', protect: 'glass' }
+    },
+    signature: {
+      id: 'signature', name: '随拍署名', en: 'SIGNATURE', group: 'inside',
+      paper: '#fbfaf7', margin: 0.04, top: 0.04, bottom: 0.06, radius: 0.02, grain: 0.1, typeScale: 0.86, accent: '#3e3e3e',
+      layout: { zone: 'inside', markIn: 'right-corner', textIn: 'split', hPos: 0, vPos: 94 },
+      wm: { style: 'minimal', protect: 'shadow' }
+    },
+    onestamp: {
+      id: 'onestamp', name: '一枚印记', en: 'ONE STAMP', group: 'inside',
+      paper: '#f7f5f0', margin: 0.05, top: 0.05, bottom: 0.055, radius: 0.012, grain: 0.2, typeScale: 0.82, accent: '#b23a2f',
+      layout: { zone: 'inside', markIn: 'single', textIn: 'single-center', hPos: 50, vPos: 50 },
+      wm: { style: 'journal', protect: 'soft' }
+    },
+    footer: {
+      id: 'footer', name: '摄影页脚', en: 'PHOTO FOOTER', group: 'inside',
+      paper: '#fbfaf8', margin: 0.04, top: 0.04, bottom: 0.07, radius: 0.02, grain: 0.08, typeScale: 0.86, accent: '#2f2f2f',
+      layout: { zone: 'inside', markIn: 'left-corner', textIn: 'three-col', hPos: 0, vPos: 96 },
+      wm: { style: 'film', protect: 'shadow' }
+    },
+    credits: {
+      id: 'credits', name: '片尾', en: 'END CREDITS', group: 'inside',
+      paper: '#f7f6f2', margin: 0.045, top: 0.045, bottom: 0.06, radius: 0.028, grain: 0.12, typeScale: 0.84, accent: '#6c6c6c',
+      layout: { zone: 'inside', markIn: 'row', textIn: 'split', hPos: 0, vPos: 92 },
+      wm: { style: 'journal', protect: 'glass' }
+    },
+
     /* ---------- 拍立得 ---------- */
     classic: {
       id: 'classic', name: '经典', en: 'CLASSIC', group: 'instant',
@@ -965,6 +1074,9 @@
         var specTop = g.bottomTop + topPad;
         if (hasTitle) specTop = blockEnd + Math.max(titleInfo.size * 0.34, 0.011 * Wf);
         var specBase = specTop + specFit.size * 0.82;
+        if (state.content && state.content.divider && hasTitle) {
+          drawDividerLine(ctx, g.x, blockEnd + (specTop - blockEnd) * 0.48, g.aw, ink, 0.26, 0.0011 * Wf);
+        }
         var specX = align === 'left' ? g.x : align === 'right' ? g.x + g.aw - specFit.width : g.x + (g.aw - specFit.width) / 2;
         ctx.font = specFit.font;
         ctx.textAlign = 'left';
@@ -1076,6 +1188,18 @@
     ctx.restore();
   }
 
+  function drawDividerLine(ctx, x, y, w, ink, alpha, lw) {
+    if (!(w > 4)) return;
+    ctx.save();
+    ctx.beginPath();
+    ctx.strokeStyle = rgba(ink, alpha == null ? 0.26 : alpha);
+    ctx.lineWidth = Math.max(1, lw || 1);
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + w, y);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   function drawWatermarkLayout(ctx, state, g, dark, inside) {
     var wm = state.wm || {};
     var lay = state.layout || {};
@@ -1110,7 +1234,8 @@
     var protect = wm.protect || 'none';
     if (protect === 'auto') protect = 'none';
     var opacity = typeof wm.opacity === 'number' ? clamp(wm.opacity, 0.2, 1) : 1;
-    var ink = inside ? '#ffffff' : resolveInk(state, dark);
+    var ink = inside ? (wm.ink === 'ink' ? '#161616' : '#ffffff') : resolveInk(state, dark);
+    var dividerOn = !!(state.content && state.content.divider);
 
     var pad = 0.04 * Wf;
     var bx, by, bw, bh;
@@ -1127,7 +1252,7 @@
     var tSize = (textLayout === 'exhibit' ? 0.041 : textLayout === 'title-sign' ? 0.037 : 0.032) * Wf * scale;
     var sSize = 0.0205 * Wf * scale;
     var mSize = 0.0185 * Wf * scale;
-    var gap = Math.max(0.3 * tSize, 0.007 * Wf);
+    var gapBase = Math.max(0.3 * tSize, 0.007 * Wf);
     var singleRow = (textLayout === 'split' || textLayout === 'three-col');
 
     var mW = 0;
@@ -1149,33 +1274,57 @@
 
     var hasTitle = !!title;
     var hasSub = !!(specs || dateStr);
+    var stackedSub = !!(specs && dateStr) && textLayout !== 'three-col';
+    var dividerGap = (dividerOn && hasTitle && hasSub && !singleRow && !markSingle) ? sSize * 0.34 : 0;
+    var gap = gapBase + dividerGap;
     var blockH;
     if (markSingle) blockH = mSize * 1.1;
-    else if (singleRow) blockH = Math.max(tSize * 1.05, sSize * 1.2);
+    else if (singleRow) blockH = Math.max(tSize * 1.05, sSize * 1.2) + (stackedSub ? sSize * 0.95 : 0);
     else {
-      blockH = (hasTitle ? tSize * 1.05 : 0) + (hasTitle && hasSub ? gap + sSize * 1.1 : hasSub ? sSize * 1.1 : 0);
+      blockH = (hasTitle ? tSize * 1.05 : 0) + (hasTitle && hasSub ? gap + sSize * 1.1 : hasSub ? sSize * 1.1 : 0) + (stackedSub ? sSize * 0.95 : 0);
     }
     if (markAxis) blockH += mSize * 1.25;
 
     var top;
     if (inside) {
       var vp = typeof lay.vPos === 'number' ? clamp(lay.vPos, 0, 100) : 100;
-      top = by + (bh - blockH) * (vp / 100);
+      top = by + Math.max(0, bh - blockH) * (vp / 100);
     } else {
       top = by;
     }
     top = Math.max(by - 0.01 * Wf, top);
 
     var insetX = (markLeft || markEcho) ? mW + mGap : 0;
-    var tx = bx + insetX;
-    var tw = Math.max(20, bw - insetX - (markEcho ? mW + mGap : 0));
-    if (markRight && !markSingle && !singleRow) tw = Math.max(20, tw - mW - mGap);
-    tw = Math.max(20, tw * widthFactor);
+    var rightReserve = (markRight || markEcho) ? mW + mGap : 0;
+    var twBase = Math.max(20, bw - insetX - (markEcho ? mW + mGap : 0));
+    if (markRight && !markSingle && !singleRow) twBase = Math.max(20, twBase - mW - mGap);
+    if (inside && markRight && singleRow) twBase = Math.max(20, twBase - rightReserve);
+    var tw = Math.max(20, twBase * widthFactor);
+
+    // 照片内：按「水平位置」移动整块内容（含标志）；0 = 铺满靠左，100 = 收窄靠右
+    var baseX = bx, tx = bx + insetX, edgeRight = bx + bw, centerX = bx + bw / 2, innerW = bw;
+    if (inside) {
+      var hp = typeof lay.hPos === 'number' ? clamp(lay.hPos, 0, 100) : (textLayout === 'single-center' ? 50 : 0);
+      var rowW = bw;
+      if (!markSingle) {
+        var naturalW = Math.min(bw, insetX + tw + rightReserve);
+        rowW = bw * (1 - 0.36 * (hp / 100));
+        if (rowW > naturalW) rowW = naturalW;
+      }
+      baseX = bx + Math.max(0, bw - rowW) * (hp / 100);
+      innerW = rowW;
+      tx = baseX + insetX;
+      edgeRight = baseX + rowW;
+      centerX = baseX + rowW / 2;
+      tw = Math.max(20, rowW - insetX - rightReserve);
+    }
 
     if (protect === 'soft' || protect === 'glass') {
       var p = Math.max(0.012 * Wf, 0.012 * Wf * scale);
       var plateH = blockH + p * 1.5;
-      roundRectPath(ctx, bx - p, top - p * 0.75, bw + p * 2, plateH, Math.min(plateH / 2, 0.02 * Wf));
+      var plateX = inside ? baseX : bx;
+      var plateW = inside ? innerW : bw;
+      roundRectPath(ctx, plateX - p, top - p * 0.75, plateW + p * 2, plateH, Math.min(plateH / 2, 0.02 * Wf));
       if (protect === 'soft') {
         ctx.fillStyle = inside ? 'rgba(10, 12, 16, 0.42)' : (dark ? 'rgba(255, 255, 255, 0.16)' : 'rgba(28, 24, 18, 0.13)');
         ctx.fill();
@@ -1215,6 +1364,11 @@
     var subBase = hasTitle ? titleBase + gap + sSize * 0.9 : top + sSize * 0.88;
     if (markAxis) { titleBase += mSize * 1.25; subBase += mSize * 1.25; }
 
+    // 分隔线：机身与参数之间的一条细线
+    if (dividerOn && hasTitle && hasSub && !markSingle && !singleRow) {
+      drawDividerLine(ctx, tx, titleBase + gapBase * 0.48, tw, ink, 0.26, 0.0011 * Wf * scale);
+    }
+
     function put(text, x, y, maxW, size, weight, family, alpha, align, italic) {
       if (!text) return 0;
       var fit = fitText(ctx, text, { size: size, weight: weight, family: family, italic: !!italic, maxWidth: maxW, minRatio: 0.5 });
@@ -1231,13 +1385,15 @@
 
     if (!markSingle) {
       if (textLayout === 'single-center') {
-        var cx = tx + tw / 2;
+        var cx = centerX;
         put(title, cx, titleBase, tw, tSize, cfg.titleWeight || 800, titleFamily, 1, 'center');
         if (specs) put(specs, cx, subBase, tw, sSize, cfg.specWeight || 500, specFamily, 0.78, 'center', !!cfg.specItalic);
         if (dateStr) put(dateStr, cx, subBase + (specs ? sSize * 0.95 : 0), tw, sSize * 0.92, 600, specFamily, 0.72, 'center');
       } else if (textLayout === 'split') {
         var sw = put(specs, tx + tw, titleBase, tw * 0.58, sSize, cfg.specWeight || 500, specFamily, 0.78, 'right', !!cfg.specItalic);
         put(title, tx, titleBase, Math.max(30, tw - (sw || 0) - 0.014 * Wf), tSize, cfg.titleWeight || 800, titleFamily, 1, 'left');
+        if (dateStr) put(dateStr, tx + tw, subBase + (specs ? sSize * 0.95 : 0), tw * 0.58, sSize * 0.92, 600, specFamily, 0.72, 'right');
+        if (dividerOn && hasTitle && hasSub) drawDividerLine(ctx, tx, titleBase + gapBase * 0.5, tw, ink, 0.22, 0.0011 * Wf * scale);
       } else if (textLayout === 'three-col') {
         put(title, tx, titleBase, tw * 0.44, tSize * 0.94, cfg.titleWeight || 800, titleFamily, 1, 'left');
         if (specs && dateStr) {
@@ -1247,38 +1403,38 @@
           put(specs || dateStr, tx + tw, titleBase, tw * 0.56, sSize, cfg.specWeight || 500, specFamily, 0.78, 'right', !!cfg.specItalic);
         }
       } else if (textLayout === 'exhibit') {
-        var cxx = tx + tw / 2;
+        var cxx = centerX;
         put(title, cxx, titleBase, tw, tSize, cfg.titleWeight || 800, titleFamily, 1, 'center');
         if (specs) put(specs, cxx, subBase, tw, sSize, cfg.specWeight || 500, specFamily, 0.78, 'center', !!cfg.specItalic);
-        if (dateStr) put(dateStr, cxx, subBase + (specs ? sSize * 0.98 : 0), tw, sSize * 0.92, 600, specFamily, 0.72, 'center');
+        if (dateStr) put(dateStr, cxx, subBase + (specs ? sSize * 0.95 : 0), tw, sSize * 0.92, 600, specFamily, 0.72, 'center');
       } else if (textLayout === 'title-sign') {
         put(title, tx, titleBase, tw, tSize, cfg.titleWeight || 800, titleFamily, 1, 'left');
         if (specs) put(specs, tx + tw, subBase, tw, sSize, cfg.specWeight || 500, specFamily, 0.78, 'right', !!cfg.specItalic);
-        if (dateStr && !specs) put(dateStr, tx + tw, subBase, tw, sSize, 600, specFamily, 0.72, 'right');
+        if (dateStr) put(dateStr, tx + tw, subBase + (specs ? sSize * 0.95 : 0), tw, sSize * 0.92, 600, specFamily, 0.72, 'right');
       } else {
         put(title, tx, titleBase, tw, tSize, cfg.titleWeight || 800, titleFamily, 1, 'left');
-        var specAlign = (markId === 'right-spec' && !inside) ? 'right' : 'left';
-        if (markId === 'right-spec' && inside) specAlign = 'right';
+        var specAlign = (markId === 'right-spec') ? 'right' : 'left';
         var specX = specAlign === 'right' ? tx + tw : tx;
         if (specs) put(specs, specX, subBase, tw, sSize, cfg.specWeight || 500, specFamily, 0.78, specAlign, !!cfg.specItalic);
-        if (dateStr) put(dateStr, specX, subBase + (specs ? sSize * 0.98 : 0), tw, sSize * 0.92, 600, specFamily, 0.72, specAlign);
+        if (dateStr) put(dateStr, specX, subBase + (specs ? sSize * 0.95 : 0), tw, sSize * 0.92, 600, specFamily, 0.72, specAlign);
       }
     }
 
-    // 标志印记
+    // 标志印记（照片内随「水平位置」整体移动）
     if (mW && markId !== 'none') {
+      var markX = inside ? baseX : bx;
+      var markR = inside ? edgeRight : bx + bw;
+      var markC = inside ? centerX : bx + bw / 2;
       var markBaseline = Math.max(top + mSize * 0.88, markAxis ? top + mSize * 0.86 : titleBase);
       if (markSingle) {
-        drawBrandMark(ctx, mark, bx + bw / 2, top + blockH / 2, mSize, rgba(ink, 0.96), 'center');
+        drawBrandMark(ctx, mark, markC, top + blockH / 2, mSize, rgba(ink, 0.96), 'center');
       } else if (markAxis) {
-        drawBrandMark(ctx, mark, bx + bw / 2, top + mSize * 0.86, mSize, rgba(ink, 0.96), 'center');
+        drawBrandMark(ctx, mark, markC, top + mSize * 0.86, mSize, rgba(ink, 0.96), 'center');
       } else if (markLeft) {
-        drawBrandMark(ctx, mark, bx, markBaseline, mSize, rgba(ink, 0.96), 'left');
-      } else if (markEcho) {
-        drawBrandMark(ctx, mark, bx, markBaseline, mSize, rgba(ink, 0.96), 'left');
-        drawBrandMark(ctx, mark, bx + bw, markBaseline, mSize, rgba(ink, 0.96), 'right');
+        drawBrandMark(ctx, mark, markX, markBaseline, mSize, rgba(ink, 0.96), 'left');
+        if (markEcho) drawBrandMark(ctx, mark, markR, markBaseline, mSize, rgba(ink, 0.96), 'right');
       } else if (markRight) {
-        drawBrandMark(ctx, mark, bx + bw, singleRow ? titleBase : top + mSize * 0.88, mSize, rgba(ink, 0.96), 'right');
+        drawBrandMark(ctx, mark, markR, singleRow ? titleBase : top + mSize * 0.88, mSize, rgba(ink, 0.96), 'right');
       }
     }
 
@@ -1287,12 +1443,12 @@
     if (wm.captionOn && caption && !markSingle) {
       var capSize = 0.028 * Wf * clamp(wm.size || 1, 0.5, 2);
       var capY = Math.min(top + blockH + capSize * 1.55, (inside ? g.y + g.ah : g.Hf) - 0.02 * Wf);
-      var cFit = fitText(ctx, caption, { size: capSize, weight: 500, family: FONTS.serif, italic: true, maxWidth: bw, minRatio: 0.6 });
+      var cFit = fitText(ctx, caption, { size: capSize, weight: 500, family: FONTS.serif, italic: true, maxWidth: inside ? innerW : bw, minRatio: 0.6 });
       ctx.font = cFit.font;
       ctx.textAlign = inside ? 'center' : 'left';
       setShadow(cFit.size);
       ctx.fillStyle = rgba(ink, 0.72);
-      ctx.fillText(cFit.text, inside ? bx + bw / 2 : bx, capY);
+      ctx.fillText(cFit.text, inside ? centerX : bx, capY);
     }
     ctx.restore();
   }
@@ -1451,6 +1607,73 @@
     }
     ctx.fillStyle = grd;
     ctx.fillRect(g.x, g.y, g.aw, g.ah);
+  }
+
+  /* ---------------- 相框质感（平坦 / 内嵌 / 拍立得压痕） ---------------- */
+
+  function drawFrameQuality(ctx, state, g, dark) {
+    var q = state.frame && state.frame.quality;
+    if (!q || q === 'flat') return;
+    var Wf = g.Wf, r = g.photoRadius;
+    var d = Math.max(2, 0.006 * Wf);
+    ctx.save();
+    roundRectPath(ctx, 0, 0, Wf, g.Hf, g.frameRadius);
+    ctx.clip();
+
+    if (q === 'inset') {
+      // 照片沉入相纸：窗口内侧左上压暗、右下反光
+      ctx.save();
+      roundRectPath(ctx, g.x, g.y, g.aw, g.ah, r);
+      ctx.clip();
+      var ig = ctx.createLinearGradient(0, g.y, 0, g.y + d * 1.6);
+      ig.addColorStop(0, 'rgba(0,0,0,0.38)');
+      ig.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = ig;
+      ctx.fillRect(g.x, g.y, g.aw, d * 1.6);
+      var lg = ctx.createLinearGradient(g.x, 0, g.x + d * 1.3, 0);
+      lg.addColorStop(0, 'rgba(0,0,0,0.28)');
+      lg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = lg;
+      ctx.fillRect(g.x, g.y, d * 1.3, g.ah);
+      var rg = ctx.createLinearGradient(g.x + g.aw, 0, g.x + g.aw - d, 0);
+      rg.addColorStop(0, 'rgba(255,255,255,0.18)');
+      rg.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = rg;
+      ctx.fillRect(g.x + g.aw - d, g.y, d, g.ah);
+      ctx.restore();
+      ctx.save();
+      roundRectPath(ctx, g.x - 1, g.y - 1, g.aw + 2, g.ah + 2, r + 1);
+      ctx.lineWidth = Math.max(1, 0.0014 * Wf);
+      ctx.strokeStyle = dark ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.72)';
+      ctx.stroke();
+      ctx.restore();
+    } else if (q === 'emboss') {
+      // 拍立得压痕：相纸压边环（双线浮雕）+ 窗口内阴影
+      var rw = Math.max(1.2, 0.0024 * Wf);
+      ctx.save();
+      roundRectPath(ctx, g.x - rw * 1.6, g.y - rw * 1.6, g.aw + rw * 3.2, g.ah + rw * 3.2, r + rw * 1.6);
+      ctx.lineWidth = rw;
+      ctx.strokeStyle = dark ? 'rgba(255,255,255,0.30)' : 'rgba(255,255,255,0.86)';
+      ctx.stroke();
+      roundRectPath(ctx, g.x - rw * 0.2, g.y - rw * 0.2, g.aw + rw * 0.4, g.ah + rw * 0.4, r + rw * 0.2);
+      ctx.lineWidth = rw;
+      ctx.strokeStyle = dark ? 'rgba(0,0,0,0.55)' : 'rgba(70,52,32,0.28)';
+      ctx.stroke();
+      roundRectPath(ctx, g.x, g.y, g.aw, g.ah, r);
+      ctx.clip();
+      var eg = ctx.createLinearGradient(0, g.y, 0, g.y + d * 1.2);
+      eg.addColorStop(0, 'rgba(0,0,0,0.20)');
+      eg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = eg;
+      ctx.fillRect(g.x, g.y, g.aw, d * 1.2);
+      var eb = ctx.createLinearGradient(0, g.y + g.ah, 0, g.y + g.ah - d * 0.8);
+      eb.addColorStop(0, 'rgba(255,255,255,0.16)');
+      eb.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = eb;
+      ctx.fillRect(g.x, g.y + g.ah - d * 0.8, g.aw, d * 0.8);
+      ctx.restore();
+    }
+    ctx.restore();
   }
 
   /* ---------------- 相框装饰 ---------------- */
@@ -1650,6 +1873,9 @@
 
     // 品牌撞色圈（如红圈镜头意象）
     drawPhotoRing(ctx, state, g);
+
+    // 相框质感（内嵌 / 拍立得压痕）
+    drawFrameQuality(ctx, state, g, dark);
 
     // 相机参数水印与题字
     drawWatermark(ctx, state, g, dark);
