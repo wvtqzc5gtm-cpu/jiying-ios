@@ -3988,3 +3988,225 @@ button:focus-visible, input:focus-visible, label:focus-within {
   .photo-strip { display: flex; }
 }
 .brand-mark { filter: drop-shadow(0 4px 10px rgba(20, 28, 42, 0.16)); }
+/* ==========================================================================
+   LINKS 3.1 · 液态玻璃（Liquid Glass）悬浮层
+   顶部胶囊 / 底部导航 / 圆形导出 / 更多菜单：半透明磨砂 + 高光边缘 + 底部折射
+   ========================================================================== */
+
+.top-left,
+.top-capsule,
+.dock .tabs,
+.dock-export,
+.more-menu {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: 0;
+  background:
+    radial-gradient(130% 160% at 12% -50%, rgba(255, 255, 255, 0.98) 0%, rgba(255, 255, 255, 0.44) 32%, rgba(255, 255, 255, 0) 60%),
+    radial-gradient(80% 120% at 8% 120%, rgba(126, 168, 236, 0.16) 0%, rgba(255, 255, 255, 0) 60%),
+    radial-gradient(90% 125% at 88% 128%, rgba(186, 208, 242, 0.34) 0%, rgba(255, 255, 255, 0) 62%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.56) 0%, rgba(243, 246, 251, 0.34) 46%, rgba(255, 255, 255, 0.52) 100%);
+  -webkit-backdrop-filter: blur(22px) saturate(1.9) brightness(1.06);
+  backdrop-filter: blur(22px) saturate(1.9) brightness(1.06);
+  box-shadow:
+    inset 0 1px 0.5px rgba(255, 255, 255, 1),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.55),
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.5),
+    inset 0 -8px 14px -8px rgba(84, 114, 158, 0.26),
+    0 12px 28px -8px rgba(24, 36, 54, 0.24),
+    0 3px 8px -2px rgba(24, 36, 54, 0.10);
+}
+
+/* 折射亮边：沿轮廓的一圈渐变高光 */
+.top-left::before,
+.top-capsule::before,
+.dock .tabs::before,
+.dock-export::before,
+.more-menu::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 1) 0%, rgba(255, 255, 255, 0.42) 20%, rgba(255, 255, 255, 0.06) 46%, rgba(255, 255, 255, 0.30) 72%, rgba(255, 255, 255, 0.88) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+/* 镜面反光：左上弧光 + 右下回光 */
+.top-left::after,
+.top-capsule::after,
+.dock .tabs::after,
+.dock-export::after,
+.more-menu::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    radial-gradient(58% 68% at 24% 2%, rgba(255, 255, 255, 0.82) 0%, rgba(255, 255, 255, 0) 68%),
+    radial-gradient(48% 58% at 82% 108%, rgba(255, 255, 255, 0.52) 0%, rgba(255, 255, 255, 0) 70%);
+}
+
+/* 左上：当前相框 + 存模板 合成一枚玻璃胶囊 */
+.top-left {
+  flex: 0 1 auto;
+  gap: 0;
+  padding: 3px;
+  border-radius: 999px;
+}
+
+.top-left .top-pill {
+  position: relative;
+  height: 42px;
+  background: transparent;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  transition: background 0.16s, transform 0.14s;
+}
+
+.top-left .top-pill:hover {
+  background: rgba(255, 255, 255, 0.46);
+  transform: none;
+}
+
+.top-left .top-pill:active {
+  background: rgba(255, 255, 255, 0.72);
+  transform: scale(0.985);
+}
+
+.top-left .top-pill:focus-visible {
+  outline-offset: -3px;
+}
+
+/* 存模板左侧的分隔发丝线 */
+.top-left .top-save::before {
+  content: "";
+  position: absolute;
+  left: -1px;
+  top: 50%;
+  width: 1px;
+  height: 18px;
+  transform: translateY(-50%);
+  background: linear-gradient(180deg, rgba(22, 24, 28, 0), rgba(22, 24, 28, 0.16), rgba(22, 24, 28, 0));
+  pointer-events: none;
+}
+
+.top-left .top-save { margin-left: 2px; }
+
+/* 顶部右侧胶囊：按钮悬停为小玻璃泡 */
+.top-capsule { padding: 0 4px; }
+
+.cap-btn:hover {
+  background: radial-gradient(80% 80% at 30% 20%, rgba(255, 255, 255, 0.92), rgba(255, 255, 255, 0.42));
+  box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.95), 0 2px 6px rgba(24, 36, 54, 0.10);
+}
+
+.cap-btn:active {
+  background: rgba(255, 255, 255, 0.72);
+  transform: scale(0.92);
+}
+
+/* 更多菜单：同材质的大圆角玻璃板 */
+.more-menu {
+  position: fixed;
+  border-radius: 26px;
+  -webkit-backdrop-filter: blur(30px) saturate(1.85) brightness(1.05);
+  backdrop-filter: blur(30px) saturate(1.85) brightness(1.05);
+}
+
+.more-menu .menu-item:hover {
+  background: rgba(255, 255, 255, 0.55);
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.7);
+}
+
+/* 底部悬浮栏所在的面板底色：底部略带冷灰，让玻璃更有层次 */
+.dock {
+  background: linear-gradient(to top, rgba(241, 244, 248, 0.94) 46%, rgba(241, 244, 248, 0));
+}
+
+.dock .tabs { padding: 5px; }
+
+.dock .tab.is-active {
+  background: #17191d;
+  box-shadow: 0 5px 14px rgba(12, 16, 24, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+/* 圆形导出按钮：玻璃球感（上方大弧高光 + 底部内折射阴影） */
+.dock-export {
+  -webkit-backdrop-filter: blur(22px) saturate(1.95) brightness(1.08);
+  backdrop-filter: blur(22px) saturate(1.95) brightness(1.08);
+  background:
+    radial-gradient(70% 62% at 32% 14%, rgba(255, 255, 255, 0.98) 0%, rgba(255, 255, 255, 0.3) 46%, rgba(255, 255, 255, 0) 70%),
+    radial-gradient(90% 90% at 74% 100%, rgba(170, 196, 232, 0.42) 0%, rgba(255, 255, 255, 0) 64%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.62) 0%, rgba(240, 244, 250, 0.36) 52%, rgba(255, 255, 255, 0.52) 100%);
+}
+
+.dock-export::after {
+  background:
+    radial-gradient(52% 40% at 34% 10%, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0) 70%),
+    radial-gradient(60% 46% at 70% 98%, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0) 72%);
+}
+
+.dock-export:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    inset 0 1px 0.5px rgba(255, 255, 255, 1),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.55),
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.5),
+    inset 0 -8px 14px -8px rgba(84, 114, 158, 0.26),
+    0 16px 32px -8px rgba(24, 36, 54, 0.28),
+    0 4px 10px -2px rgba(24, 36, 54, 0.12);
+}
+
+.dock-export:active { transform: scale(0.95); }
+
+.dock-export.is-idle {
+  opacity: 0.6;
+  filter: saturate(0.75);
+}
+
+/* 没有原生毛玻璃时的退化：保持可读的乳白底 */
+@supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .top-left,
+  .top-capsule,
+  .dock .tabs,
+  .dock-export,
+  .more-menu {
+    background:
+      radial-gradient(130% 160% at 12% -50%, rgba(255, 255, 255, 0.98) 0%, rgba(255, 255, 255, 0.55) 34%, rgba(255, 255, 255, 0) 60%),
+      linear-gradient(180deg, rgba(255, 255, 255, 0.86) 0%, rgba(243, 246, 251, 0.74) 50%, rgba(255, 255, 255, 0.84) 100%);
+  }
+}
+
+@media (max-width: 900px) {
+  .panel {
+    background: linear-gradient(180deg, #f5f7fa 0%, #eef1f5 72%, #e8ecf2 100%);
+  }
+
+  .top-pill-name { max-width: 76px; }
+  .top-left .top-pill { height: 40px; }
+  .app.is-sheet-full .top-left { padding: 2px; }
+  .app.is-sheet-full .top-left .top-pill { height: 34px; }
+  .dock-export { width: 62px; height: 62px; }
+}
+
+@media (max-width: 380px) {
+  .top-left .top-pill { height: 38px; }
+  .top-left .top-pill-name { max-width: 58px; }
+  .top-left .top-save { width: 38px; margin-left: 0; }
+  .dock-export { width: 56px; height: 56px; }
+}
+
+@media (max-width: 900px) and (orientation: landscape) and (max-height: 540px) {
+  .dock-export { width: 48px; height: 48px; }
+  .panel { background: linear-gradient(180deg, #f5f7fa 0%, #eef1f5 100%); }
+}
