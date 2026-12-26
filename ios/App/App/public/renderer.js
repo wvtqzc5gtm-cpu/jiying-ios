@@ -795,7 +795,7 @@
 
   function composeSpecs(state, sep, upper) {
     var p = state.wm.params || {};
-    var order = ['focal', 'equiv', 'aperture', 'shutter', 'iso', 'ev', 'lens', 'date'];
+    var order = ['focal', 'equiv', 'aperture', 'shutter', 'iso', 'ev', 'lens'];
     var parts = [];
     for (var i = 0; i < order.length; i++) {
       var item = p[order[i]];
@@ -833,8 +833,13 @@
     var styleFamily = cfg.family || 'sans';
     var titleFamily = pickFont(wm.titleFont, cfg.titleFamily || styleFamily);
     var specFamily = pickFont(wm.specFont, cfg.specFamily || styleFamily);
-    var title = String(wm.title || '').trim();
-    var specs = composeSpecs(state, cfg.sep, cfg.upper);
+    var title = slotHas(state, 'title') ? String(wm.title || '').trim() : '';
+    var specs = slotHas(state, 'specs') ? composeSpecs(state, cfg.sep, cfg.upper) : '';
+    var dateStr = slotHas(state, 'date') ? String((wm.params && wm.params.date && wm.params.date.value) || '') : '';
+    if (dateStr) {
+      var dateText = cfg.upper ? dateStr.toUpperCase() : dateStr;
+      specs = specs ? specs + cfg.sep + dateText : dateText;
+    }
     var hasTitle = !!title;
     var hasSpecs = !!specs;
     var hasCamera = hasTitle || hasSpecs;
@@ -1021,6 +1026,24 @@
     return tok.toUpperCase().slice(0, 10);
   }
 
+  // 标志里已经印了品牌名时，把主标题开头重复的品牌词去掉（FUJIFILM + FUJIFILM X100VI → FUJIFILM X100VI）
+  function stripBrandFromTitle(title, mark) {
+    var t = String(title || '').trim();
+    var m = String(mark || '').trim().toUpperCase();
+    if (!t || !m) return t;
+    var guard = 0;
+    while (guard < 3) {
+      var up = t.toUpperCase();
+      if (up === m) { t = ''; break; }
+      if (up.indexOf(m) !== 0) break;
+      var rest = t.slice(m.length);
+      if (rest && !/^[\s\-\/·|:：]/.test(rest)) break;
+      t = rest.replace(/^[\s\-\/·|:：]+/, '').trim();
+      guard++;
+    }
+    return t;
+  }
+
   var MARK_OUTSIDE_IDS = ['left', 'right-spec', 'right', 'axis', 'row'];
   var MARK_INSIDE_IDS = ['left-corner', 'right-spec', 'right-corner', 'row', 'single', 'echo', 'axis'];
 
@@ -1066,9 +1089,8 @@
     var title = slotHas(state, 'title') ? String(wm.title || '').trim() : '';
     var specs = slotHas(state, 'specs') ? composeSpecs(state, cfg.sep || ' · ', false) : '';
     var dateStr = slotHas(state, 'date') ? String((wm.params && wm.params.date && wm.params.date.value) || '') : '';
-    var mark = slotHas(state, 'mark') ? brandWord(state) : '';
+    var mark = brandWord(state);
     if (g.circle) inside = true;
-    if (!title && !specs && !mark && !dateStr) return;
 
     var hWidth = typeof lay.hWidth === 'number' ? clamp(lay.hWidth, 50, 100) : 100;
     var widthFactor = 0.70 + ((hWidth - 50) / 50) * 0.30;
@@ -1081,7 +1103,9 @@
     }
     var markRaw = inside ? (lay.markIn || 'none') : (lay.mark || 'none');
     var markId = normalizeMark({ mark: markRaw }, inside);
-    if (markId === 'single' && !mark) markId = 'none';
+    if (markId === 'none' || !mark) markId = 'none';
+    if (markId !== 'none' && title) title = stripBrandFromTitle(title, mark);
+    if (!title && !specs && !mark && !dateStr) return;
 
     var protect = wm.protect || 'none';
     if (protect === 'auto') protect = 'none';

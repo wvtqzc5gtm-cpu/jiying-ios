@@ -21,6 +21,8 @@
     { key: 'lens', label: '镜头', placeholder: 'FE 35mm F1.8', exif: 'lens', defaultOn: false },
     { key: 'date', label: '拍摄日期', placeholder: '2026.11.08', exif: 'date', defaultOn: true }
   ];
+  // 拍摄日期不再混在参数串里重复出现：只由「内容排布 → 拍摄日期」槽位与胶片日期印控制
+  var PARAM_UI_DEFS = PARAM_DEFS.filter(function (d) { return d.key !== 'date'; });
 
   var INK_OPTIONS = [
     { id: 'auto', label: '自动', dot: 'linear-gradient(135deg, #1f1d1a 0 48%, #f3ecdf 52% 100%)' },
@@ -47,7 +49,8 @@
       { id: 'right-spec', label: '右标配参' },
       { id: 'right', label: '右侧标志' },
       { id: 'axis', label: '中轴对称' },
-      { id: 'row', label: '标志同排' }
+      { id: 'row', label: '标志同排' },
+      { id: 'none', label: '不显示' }
     ],
     inside: [
       { id: 'left-corner', label: '左标角标' },
@@ -56,7 +59,8 @@
       { id: 'row', label: '标志同排' },
       { id: 'single', label: '单枚印记' },
       { id: 'echo', label: '左右呼应' },
-      { id: 'axis', label: '中轴对称' }
+      { id: 'axis', label: '中轴对称' },
+      { id: 'none', label: '不显示' }
     ]
   };
 
@@ -112,14 +116,13 @@
     { id: 'glass', label: '液态玻璃' }
   ];
 
-  var SLOT_KEYS = ['title', 'specs', 'date', 'mark', 'none'];
-  var SLOT_LABELS = { title: '机型', specs: '拍摄参数', date: '拍摄日期', mark: '标志', none: '不显示' };
+  var SLOT_KEYS = ['title', 'specs', 'date', 'none'];
+  var SLOT_LABELS = { title: '机型', specs: '拍摄参数', date: '拍摄日期', none: '不显示' };
   var SLOT_NAMES = { tl: '左上', bl: '左下', tr: '右侧', br: '右下' };
   var ATTR_OPTIONS = [
     { id: 'title', label: '机型 / 主标题' },
     { id: 'specs', label: '拍摄参数' },
     { id: 'date', label: '拍摄日期' },
-    { id: 'mark', label: '品牌标志' },
     { id: 'none', label: '不显示' }
   ];
   var SHUTTER_CHIPS = ['1/4000', '1/2000', '1/1000', '1/500', '1/250', '1/125', '1/60', '1/30'];
@@ -204,7 +207,7 @@
       wm: {
         style: 'editorial', align: 'left', size: 1, ink: 'auto',
         titleFont: 'auto', specFont: 'auto',
-        title: '', captionOn: false, caption: '', params: defaultParams(),
+        title: '', brand: '', captionOn: false, caption: '', params: defaultParams(),
         protect: 'shadow', opacity: 1
       },
       layout: {
@@ -212,7 +215,7 @@
         text: 'classic', textIn: 'simple-left',
         hWidth: 100, vPos: 100
       },
-      content: { slots: { tl: 'title', bl: 'specs', tr: 'mark', br: 'none' } },
+      content: { slots: { tl: 'title', bl: 'specs', tr: 'none', br: 'none' } },
       dateStamp: { on: false, text: '' },
       exp: { bg: 'cream', format: 'png', longEdge: 3072 }
     };
@@ -281,13 +284,16 @@
 
     if (prefs.content && prefs.content.slots && typeof prefs.content.slots === 'object') {
       ['tl', 'bl', 'tr', 'br'].forEach(function (k) {
-        if (SLOT_KEYS.indexOf(prefs.content.slots[k]) >= 0) s.content.slots[k] = prefs.content.slots[k];
+        var sv = prefs.content.slots[k];
+        if (sv === 'mark') s.content.slots[k] = 'none';       // 标志已统一交给「布局」管理
+        else if (SLOT_KEYS.indexOf(sv) >= 0) s.content.slots[k] = sv;
       });
     }
 
     if (prefs.wm && typeof prefs.wm === 'object') {
       var pw = prefs.wm;
       if (JY.WM_STYLES[pw.style]) s.wm.style = pw.style;
+      if (typeof pw.brand === 'string') s.wm.brand = pw.brand.slice(0, 20);
       if (pw.align === 'left' || pw.align === 'center' || pw.align === 'right') s.wm.align = pw.align;
       if (isNum(pw.size)) s.wm.size = Math.min(1.3, Math.max(0.8, pw.size));
       if (pw.ink === 'auto' || pw.ink === 'ink' || pw.ink === 'cream' || pw.ink === 'orange') s.wm.ink = pw.ink;
@@ -323,7 +329,7 @@
           crop: { ratio: state.crop.ratio },
           wm: {
             style: state.wm.style, align: state.wm.align, size: state.wm.size, ink: state.wm.ink,
-            titleFont: state.wm.titleFont, specFont: state.wm.specFont,
+            titleFont: state.wm.titleFont, specFont: state.wm.specFont, brand: state.wm.brand || '',
             protect: state.wm.protect, opacity: state.wm.opacity
           },
           layout: {
@@ -632,6 +638,9 @@
     $$('.wm-style-card', dom.wmStyleGrid).forEach(function (btn) {
       btn.addEventListener('click', function () {
         state.wm.style = btn.getAttribute('data-style');
+        // 风格自带字体气质：切换风格时把单独替换过的字体复位为「跟随风格」
+        state.wm.titleFont = 'auto';
+        state.wm.specFont = 'auto';
         syncWmUI();
         requestRender();
         scheduleSave();
@@ -654,7 +663,7 @@
   }
 
   function buildParamList() {
-    dom.paramList.innerHTML = PARAM_DEFS.map(function (def) {
+    dom.paramList.innerHTML = PARAM_UI_DEFS.map(function (def) {
       return '<div class="param-row" data-key="' + def.key + '">' +
         '<button class="switch" type="button" role="switch" aria-checked="false" aria-label="显示' + def.label + '"><span></span></button>' +
         '<span class="param-label">' + def.label + '</span>' +
@@ -732,6 +741,7 @@
 
   function layoutThumbClass(id, kind) {
     if (kind === 'mark') {
+      if (id === 'none') return 't-none';
       if (id === 'left' || id === 'left-corner') return 't-left d-left';
       if (id === 'right-spec') return 't-left d-right';
       if (id === 'right' || id === 'right-corner') return 't-right d-right';
@@ -945,7 +955,7 @@
       pane.hidden = !on;
       pane.classList.toggle('is-active', on);
     });
-    if (dom.styleState) dom.styleState.textContent = styleSub === 'font' ? '字体' : styleSub === 'paper' ? '纸纹与色' : '画框比例';
+    if (dom.styleState) dom.styleState.textContent = styleSub === 'font' ? '水印' : styleSub === 'paper' ? '纸纹与色' : '画框比例';
 
     $$('#protectSeg button').forEach(function (btn) {
       var on = btn.getAttribute('data-protect') === wm.protect;
@@ -1170,14 +1180,6 @@
     scheduleSave();
   }
 
-  function selectAlign(align) {
-    if (align !== 'left' && align !== 'center' && align !== 'right') return;
-    state.wm.align = align;
-    syncWmUI();
-    requestRender();
-    scheduleSave();
-  }
-
   function syncFrameUI() {
     var f = state.frame;
 
@@ -1265,12 +1267,6 @@
     dom.dateStampSwitch.setAttribute('aria-checked', state.dateStamp.on ? 'true' : 'false');
     dom.dateStampText.disabled = !state.dateStamp.on;
     dom.dateStampText.value = state.dateStamp.text || '';
-
-    $$('button', dom.alignSeg).forEach(function (btn) {
-      var active = btn.getAttribute('data-align') === wm.align;
-      btn.classList.toggle('is-active', active);
-      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
-    });
 
     $$('.ink-chip', dom.inkRow).forEach(function (btn) {
       var active = btn.getAttribute('data-ink') === wm.ink;
@@ -1368,6 +1364,7 @@
   function resetWatermarkForExif(info) {
     var wm = state.wm;
     wm.title = info.cameraLine || '';
+    wm.brand = info.brandName ? String(info.brandName).trim().slice(0, 20) : '';
     PARAM_DEFS.forEach(function (def) {
       var value = info[def.exif] || '';
       wm.params[def.key] = { on: !!value && def.defaultOn, value: value };
@@ -2448,7 +2445,7 @@
       view: { zoom: state.view.zoom, panX: state.view.panX, panY: state.view.panY },
       wm: {
         style: state.wm.style, align: state.wm.align, size: state.wm.size, ink: state.wm.ink,
-        titleFont: state.wm.titleFont, specFont: state.wm.specFont,
+        titleFont: state.wm.titleFont, specFont: state.wm.specFont, brand: state.wm.brand || '',
         protect: state.wm.protect, opacity: state.wm.opacity,
         title: state.wm.title || '', captionOn: !!state.wm.captionOn, caption: state.wm.caption || '',
         params: params
@@ -2474,6 +2471,7 @@
     }
     if (snap.wm && typeof snap.wm === 'object') {
       if (typeof snap.wm.title === 'string') s.wm.title = snap.wm.title.slice(0, 80);
+      if (typeof snap.wm.brand === 'string') s.wm.brand = snap.wm.brand.slice(0, 20);
       s.wm.captionOn = snap.wm.captionOn === true;
       if (typeof snap.wm.caption === 'string') s.wm.caption = snap.wm.caption.slice(0, 60);
       if (snap.wm.params && typeof snap.wm.params === 'object') {
@@ -2778,9 +2776,7 @@
     dom.wmCaption = $('wmCaption');
     dom.dateStampSwitch = $('dateStampSwitch');
     dom.dateStampText = $('dateStampText');
-    dom.alignSeg = $('alignSeg');
-    dom.inkRow = $('inkRow');
-    dom.wmSize = $('wmSize');
+    dom.inkRow = $('inkRow');    dom.wmSize = $('wmSize');
     dom.wmSizeVal = $('wmSizeVal');
 
     dom.bgGrid = $('bgGrid');
@@ -3154,6 +3150,7 @@
     /* 水印输入 */
     dom.wmTitle.addEventListener('input', function () {
       state.wm.title = dom.wmTitle.value;
+      state.wm.brand = ''; // 手动改了机型，品牌标志改为从新机型里重新提取
       syncContentUI();
       requestRender();
       scheduleSave();
@@ -3182,10 +3179,6 @@
       state.dateStamp.text = dom.dateStampText.value;
       requestRender();
       scheduleSave();
-    });
-
-    $$('button', dom.alignSeg).forEach(function (btn) {
-      btn.addEventListener('click', function () { selectAlign(btn.getAttribute('data-align')); });
     });
 
     /* 撤销 / 参数提示 / 拍摄参数弹层 / 内容槽位 / 导出设置弹层 */

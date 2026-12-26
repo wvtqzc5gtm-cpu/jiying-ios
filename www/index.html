@@ -130,13 +130,13 @@
         <section class="tab-panel" data-panel="content" role="tabpanel" aria-labelledby="tabContent">
           <div class="sec-head">
             <h2>内容排布</h2>
-            <span class="sec-sub" id="slotState">3 项</span>
+            <span class="sec-sub" id="slotState">2 项</span>
           </div>
 
           <div class="slot-map" id="slotMap" role="group" aria-label="内容排布">
             <button class="slot-item slot-tl" type="button" data-slot="tl" aria-label="左上内容"><span class="slot-pos">左上</span><span class="slot-val" id="slotTlVal">机型</span><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5.5 6.5 6.5L9 18.5"/></svg></button>
             <button class="slot-item slot-bl" type="button" data-slot="bl" aria-label="左下内容"><span class="slot-pos">左下</span><span class="slot-val" id="slotBlVal">拍摄参数</span><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5.5 6.5 6.5L9 18.5"/></svg></button>
-            <button class="slot-item slot-tr" type="button" data-slot="tr" aria-label="右侧内容"><span class="slot-pos">右侧</span><span class="slot-val" id="slotTrVal">标志</span><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5.5 6.5 6.5L9 18.5"/></svg></button>
+            <button class="slot-item slot-tr" type="button" data-slot="tr" aria-label="右侧内容"><span class="slot-pos">右侧</span><span class="slot-val" id="slotTrVal">不显示</span><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5.5 6.5 6.5L9 18.5"/></svg></button>
             <button class="slot-item slot-br" type="button" data-slot="br" aria-label="右下内容"><span class="slot-pos">右下</span><span class="slot-val" id="slotBrVal">不显示</span><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5.5 6.5 6.5L9 18.5"/></svg></button>
           </div>
 
@@ -154,14 +154,6 @@
           </div>
 
           <div class="field-group">
-            <div class="field-label">
-              <span>水印风格</span>
-              <span class="field-hint">照片外的文字气质</span>
-            </div>
-            <div class="wm-style-grid" id="wmStyleGrid"></div>
-          </div>
-
-          <div class="field-group">
             <div class="toggle-row">
               <div>
                 <div class="input-label">附加题字</div>
@@ -171,40 +163,16 @@
             </div>
             <input class="text-input" id="wmCaption" type="text" maxlength="40" placeholder="比如：十一月，海边的风很轻" autocomplete="off" disabled>
           </div>
-
-          <div class="field-group">
-            <div class="two-col">
-              <div>
-                <div class="input-label">对齐方式</div>
-                <div class="segmented" id="alignSeg" role="group" aria-label="水印对齐方式">
-                  <button type="button" data-align="left" class="is-active">左</button>
-                  <button type="button" data-align="center">中</button>
-                  <button type="button" data-align="right">右</button>
-                </div>
-              </div>
-              <div>
-                <div class="input-label">水印颜色</div>
-                <div class="ink-row" id="inkRow" role="group" aria-label="水印颜色"></div>
-              </div>
-            </div>
-          </div>
-
-          <div class="field-group sliders">
-            <div class="slider-row">
-              <div class="slider-head"><label for="wmSize">水印字号</label><output id="wmSizeVal" for="wmSize">100%</output></div>
-              <input class="range" id="wmSize" type="range" min="80" max="130" step="1" value="100">
-            </div>
-          </div>
         </section>
 
         <!-- ============ 样式 ============ -->
         <section class="tab-panel" data-panel="style" role="tabpanel" aria-labelledby="tabStyle">
           <div class="sec-head">
             <h2>样式</h2>
-            <span class="sec-sub" id="styleState">字体</span>
+            <span class="sec-sub" id="styleState">水印</span>
           </div>
           <div class="segmented seg-wide style-tabs" id="styleSeg" role="group" aria-label="样式分类">
-            <button type="button" data-stab="font" class="is-active">字体</button>
+            <button type="button" data-stab="font" class="is-active">水印</button>
             <button type="button" data-stab="paper">纸纹与色</button>
             <button type="button" data-stab="frame">画框比例</button>
           </div>
@@ -212,8 +180,28 @@
           <div class="style-sub is-active" data-stab="font">
             <div class="field-group">
               <div class="field-label">
+                <span>水印风格</span>
+                <span class="field-hint">整体文字气质 · 切换会重置下方字体</span>
+              </div>
+              <div class="wm-style-grid" id="wmStyleGrid"></div>
+            </div>
+            <div class="field-group">
+              <div class="field-label">
+                <span>水印颜色</span>
+                <span class="field-hint">自动会随相纸明暗切换</span>
+              </div>
+              <div class="ink-row" id="inkRow" role="group" aria-label="水印颜色"></div>
+            </div>
+            <div class="field-group sliders">
+              <div class="slider-row">
+                <div class="slider-head"><label for="wmSize">水印字号</label><output id="wmSizeVal" for="wmSize">100%</output></div>
+                <input class="range" id="wmSize" type="range" min="80" max="130" step="1" value="100">
+              </div>
+            </div>
+            <div class="field-group">
+              <div class="field-label">
                 <span>机型字体</span>
-                <span class="field-hint">只影响相机 / 主标题</span>
+                <span class="field-hint">默认跟随风格 · 可单独替换</span>
               </div>
               <div class="font-grid" id="titleFontRow" role="group" aria-label="机型字体"></div>
             </div>
@@ -586,7 +574,7 @@
             <span class="form-label">拍摄日期</span>
             <button class="chip-btn" id="dateTodayBtn" type="button">填入今天</button>
           </div>
-          <p class="field-note">日期、镜头与曝光补偿同样在「参数」里逐项填写；取消开关即可隐藏某一项。</p>
+          <p class="field-note">日期可用上方「填入今天」更新，是否显示由「内容 → 内容排布」里的「拍摄日期」槽位控制；镜头与曝光补偿同样在「参数」里逐项填写。</p>
         </div>
         <p class="sheet-tip">参数只保存在本机，并随相框与水印一起导出到成片。</p>
       </div>
@@ -607,7 +595,6 @@
           <button class="option-item" type="button" data-slot-val="title"><span class="option-check" aria-hidden="true"></span>机型 / 主标题</button>
           <button class="option-item" type="button" data-slot-val="specs"><span class="option-check" aria-hidden="true"></span>拍摄参数</button>
           <button class="option-item" type="button" data-slot-val="date"><span class="option-check" aria-hidden="true"></span>拍摄日期</button>
-          <button class="option-item" type="button" data-slot-val="mark"><span class="option-check" aria-hidden="true"></span>品牌标志</button>
           <button class="option-item" type="button" data-slot-val="none"><span class="option-check" aria-hidden="true"></span>不显示</button>
         </div>
       </div>
@@ -627,11 +614,6 @@
         <div class="sec-head sec-head-inline">
           <span class="sec-sub" id="exportDims">—</span>
         </div>
-                  <div class="sec-head">
-                    <h2>导出设置</h2>
-                    <span class="sec-sub" id="exportDims">—</span>
-                  </div>
-
                   <div class="field-group">
                     <div class="field-label">
                       <span>预览底色</span>

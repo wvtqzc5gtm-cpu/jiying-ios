@@ -4226,6 +4226,8 @@ button:focus-visible, input:focus-visible, label:focus-within {
 }
 
 .zone-pane[hidden], .style-sub[hidden] { display: none !important; }
+.style-sub .wm-style-grid { margin-bottom: 0; }
+.style-sub .wm-style-card { min-height: 86px; }
 
 /* ---------------- 布局卡片 ---------------- */
 
@@ -4302,6 +4304,20 @@ button:focus-visible, input:focus-visible, label:focus-within {
 .lyt-thumb.d-left:not(.t-row) .b2 { left: 20px; width: 28px; }
 .lyt-thumb.d-left.t-row .b1, .lyt-thumb.d-left.t-row .b2 { left: 20px; }
 .lyt-thumb.d-right.t-left .b2 { left: auto; right: 8px; width: 20px; }
+.lyt-thumb.t-none .ly-b,
+.lyt-thumb.t-none .ly-dot,
+.lyt-thumb.t-none .lyt-mtn { display: none; }
+.lyt-thumb.t-none::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 18px;
+  height: 2px;
+  border-radius: 2px;
+  background: rgba(35, 40, 48, 0.32);
+  transform: translate(-50%, -50%);
+}
 
 /* ---------------- 照片内位置卡 ---------------- */
 
