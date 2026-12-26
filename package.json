@@ -1,8 +1,8 @@
 {
-  "name": "jiying-ios",
+  "name": "links-ios",
   "version": "1.0.0",
   "private": true,
-  "description": "即影 · 拍立得工坊 iOS 壳工程（Capacitor）",
+  "description": "LINKS · 拍立得工坊 iOS 壳工程（Capacitor）",
   "scripts": {
     "sync:web": "node scripts/sync-web.mjs",
     "sync": "node scripts/sync-web.mjs && cap sync ios",

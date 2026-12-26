@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover">
-  <title>即影 · 拍立得工坊</title>
-  <meta name="description" content="给手机或相机里的照片加上拍立得相纸边框，自动读取并自定义相机参数水印。本地处理，照片不上传。">
+  <title>LINKS · 拍立得工坊</title>
+  <meta name="description" content="LINKS 给手机或相机里的照片加上拍立得与胶片相框，自动识别相机品牌与参数，字体、边框均可自定义。本地处理，照片不上传。">
   <meta name="theme-color" content="#f4efe5">
   <meta name="color-scheme" content="light">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="即影">
+  <meta name="apple-mobile-web-app-title" content="LINKS">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
@@ -37,7 +37,7 @@
             </svg>
           </span>
           <div class="brand-text">
-            <h1>即影</h1>
+            <h1>LINKS</h1>
             <p>INSTANT PHOTO STUDIO</p>
           </div>
         </div>
@@ -85,9 +85,10 @@
         <!-- ============ 相框 ============ -->
         <section class="tab-panel is-active" data-panel="frame" role="tabpanel" aria-labelledby="tabFrame">
           <div class="sec-head">
-            <h2>相框风格</h2>
+            <h2>相框与边框</h2>
             <span class="sec-sub" id="presetState">经典</span>
           </div>
+          <div class="preset-groups" id="presetGroups" role="group" aria-label="相框分类"></div>
           <div class="preset-grid" id="presetGrid"></div>
 
           <div class="field-group">
@@ -108,16 +109,20 @@
 
           <div class="field-group sliders">
             <div class="slider-row">
-              <div class="slider-head"><label for="marginRange">边框宽度</label><output id="marginVal" for="marginRange">6.4%</output></div>
+              <div class="slider-head"><label for="marginRange">左右边距</label><output id="marginVal" for="marginRange">6.4%</output></div>
               <input class="range" id="marginRange" type="range" min="3" max="12" step="0.2" value="6.4">
             </div>
             <div class="slider-row">
+              <div class="slider-head"><label for="topRange">顶部留白</label><output id="topVal" for="topRange">6.4%</output></div>
+              <input class="range" id="topRange" type="range" min="3" max="12" step="0.2" value="6.4">
+            </div>
+            <div class="slider-row">
               <div class="slider-head"><label for="bottomRange">底部留白</label><output id="bottomVal" for="bottomRange">25.5%</output></div>
-              <input class="range" id="bottomRange" type="range" min="15" max="34" step="0.2" value="25.5">
+              <input class="range" id="bottomRange" type="range" min="12" max="36" step="0.2" value="25.5">
             </div>
             <div class="slider-row">
               <div class="slider-head"><label for="radiusRange">卡片圆角</label><output id="radiusVal" for="radiusRange">1.8%</output></div>
-              <input class="range" id="radiusRange" type="range" min="0" max="4.5" step="0.1" value="1.8">
+              <input class="range" id="radiusRange" type="range" min="0" max="6" step="0.1" value="1.8">
             </div>
             <div class="slider-row">
               <div class="slider-head"><label for="grainRange">相纸颗粒</label><output id="grainVal" for="grainRange">34</output></div>
@@ -141,8 +146,16 @@
 
           <div class="field-group">
             <label class="input-label" for="wmTitle">机型 / 主标题</label>
-            <input class="text-input" id="wmTitle" type="text" maxlength="42" placeholder="例如 FUJIFILM X100VI" autocomplete="off" autocapitalize="characters" spellcheck="false">
-            <p class="field-note" id="exifNote">上传照片后自动读取相机参数；没有 EXIF 也可以直接手动填写。</p>
+            <input class="text-input" id="wmTitle" type="text" maxlength="42" placeholder="自动识别，如 SONY α7 IV / iPhone 15 Pro" autocomplete="off" autocapitalize="characters" spellcheck="false">
+            <p class="field-note" id="exifNote">导入照片后自动识别相机品牌与机型；没有 EXIF 也可以直接手动填写。</p>
+          </div>
+
+          <div class="field-group">
+            <div class="field-label">
+              <span>机型字体</span>
+              <span class="field-hint">只影响相机 / 主标题</span>
+            </div>
+            <div class="font-grid" id="titleFontRow" role="group" aria-label="机型字体"></div>
           </div>
 
           <div class="field-group">
@@ -151,6 +164,14 @@
               <span class="field-hint">打开开关即显示，数值可直接修改</span>
             </div>
             <div class="param-list" id="paramList"></div>
+          </div>
+
+          <div class="field-group">
+            <div class="field-label">
+              <span>参数字体</span>
+              <span class="field-hint">焦段 / 光圈 / 快门 / ISO 等</span>
+            </div>
+            <div class="font-grid" id="specFontRow" role="group" aria-label="参数字体"></div>
           </div>
 
           <div class="field-group">
@@ -271,7 +292,7 @@
               <circle cx="20" cy="28.3" r="1.5" fill="#1e1c19"/>
             </svg>
           </span>
-          <b>即影</b>
+          <b>LINKS</b>
         </div>
         <div class="live-pill"><i aria-hidden="true"></i>实时预览</div>
         <div class="stage-actions">
@@ -384,7 +405,7 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <noscript>
-    <div class="noscript">「即影」需要启用 JavaScript 才能处理照片，请在浏览器设置中开启后刷新页面。</div>
+    <div class="noscript">「LINKS」需要启用 JavaScript 才能处理照片，请在浏览器设置中开启后刷新页面。</div>
   </noscript>
 
   <script src="exif.js" defer></script>

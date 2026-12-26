@@ -1,5 +1,5 @@
 /*!
- * 即影 · 拍立得工坊 主程序
+ * LINKS · 拍立得工坊 主程序
  * 所有照片处理都在浏览器本地完成。
  */
 (function () {
@@ -9,14 +9,15 @@
   var $ = function (id) { return document.getElementById(id); };
   var $$ = function (selector, root) { return Array.prototype.slice.call((root || document).querySelectorAll(selector)); };
 
-  var PREF_KEY = 'jiying.prefs.v1';
+  var PREF_KEY = 'links.prefs.v1';
+  var LEGACY_PREF_KEY = 'jiying.prefs.v1';
   var PARAM_DEFS = [
-    { key: 'focal', label: '焦段', placeholder: '23mm', exif: 'focal', defaultOn: true },
-    { key: 'aperture', label: '光圈', placeholder: 'f/2.8', exif: 'aperture', defaultOn: true },
+    { key: 'focal', label: '焦段', placeholder: '35mm', exif: 'focal', defaultOn: true },
+    { key: 'aperture', label: '光圈', placeholder: 'f/1.8', exif: 'aperture', defaultOn: true },
     { key: 'shutter', label: '快门', placeholder: '1/250s', exif: 'shutter', defaultOn: true },
     { key: 'iso', label: 'ISO', placeholder: 'ISO 320', exif: 'iso', defaultOn: true },
     { key: 'ev', label: '曝光补偿', placeholder: '+0.3 EV', exif: 'ev', defaultOn: true },
-    { key: 'lens', label: '镜头', placeholder: 'XF 23mm F2 R WR', exif: 'lens', defaultOn: false },
+    { key: 'lens', label: '镜头', placeholder: 'FE 35mm F1.8', exif: 'lens', defaultOn: false },
     { key: 'date', label: '拍摄日期', placeholder: '2026.11.08', exif: 'date', defaultOn: true }
   ];
 
@@ -24,7 +25,7 @@
     { id: 'auto', label: '自动', dot: 'linear-gradient(135deg, #1f1d1a 0 48%, #f3ecdf 52% 100%)' },
     { id: 'ink', label: '墨黑', dot: '#1f1d1a' },
     { id: 'cream', label: '纸白', dot: '#f6f0e4' },
-    { id: 'orange', label: '橘红', dot: '#d9552a' }
+    { id: 'orange', label: '强调色', dot: '#d9552a' }
   ];
 
   var FORMAT_OPTIONS = [
@@ -33,10 +34,10 @@
   ];
 
   var WM_DEMOS = {
-    editorial: '<div class="wm-demo wm-demo-editorial"><span class="d-title">FUJIFILM X100VI</span><span class="d-spec">23mm · f/2 · 1/250s · ISO 320</span></div>',
-    minimal: '<div class="wm-demo wm-demo-minimal"><span class="d-title">X100VI</span><span class="d-slash">/</span><span class="d-spec">23mm · f/2 · 1/250s</span></div>',
-    film: '<div class="wm-demo wm-demo-film"><span class="d-title">FUJIFILM X100VI</span><span class="d-spec">23MM / F2 / 1/250S</span></div>',
-    journal: '<div class="wm-demo wm-demo-journal"><span class="d-title">Fujifilm X100VI</span><span class="d-spec">23mm · f/2 · 1/250s · ISO 320</span></div>'
+    editorial: '<div class="wm-demo wm-demo-editorial"><span class="d-title">Canon EOS R5</span><span class="d-spec">50mm · f/1.8 · 1/250s · ISO 320</span></div>',
+    minimal: '<div class="wm-demo wm-demo-minimal"><span class="d-title">X-T5</span><span class="d-slash">/</span><span class="d-spec">23mm · f/2 · 1/250s</span></div>',
+    film: '<div class="wm-demo wm-demo-film"><span class="d-title">NIKON Z 8</span><span class="d-spec">35MM / F2.8 / 1/500S</span></div>',
+    journal: '<div class="wm-demo wm-demo-journal"><span class="d-title">Leica Q3</span><span class="d-spec">28mm · f/2 · 1/250s · ISO 320</span></div>'
   };
 
   var state;
@@ -54,6 +55,7 @@
   var currentExport = null;
   var exportSeq = 0;
   var installPrompt = null;
+  var presetFilter = 'all';
 
   /* ======================================================================
      状态与偏好
@@ -65,18 +67,33 @@
     return params;
   }
 
+  function clampNum(v, min, max) {
+    return Math.min(max, Math.max(min, v));
+  }
+
+  function cloneDeco(deco) {
+    if (!deco || typeof deco !== 'object') return null;
+    try { return JSON.parse(JSON.stringify(deco)); } catch (err) { return null; }
+  }
+
+  function frameFromPreset(id) {
+    var p = JY.PRESETS[id] || JY.PRESETS.classic;
+    return {
+      preset: p.id, paper: p.paper, margin: p.margin, top: p.top, bottom: p.bottom,
+      radius: p.radius, grain: p.grain, typeScale: p.typeScale,
+      accent: p.accent || JY.DEFAULT_ACCENT, deco: cloneDeco(p.deco)
+    };
+  }
+
   function freshState() {
-    var p = JY.PRESETS.classic;
     return {
       photo: null,
       view: { zoom: 1, panX: 0, panY: 0 },
-      frame: {
-        preset: 'classic', paper: p.paper, margin: p.margin, bottom: p.bottom,
-        radius: p.radius, grain: p.grain, typeScale: p.typeScale
-      },
+      frame: frameFromPreset('classic'),
       crop: { ratio: 'original' },
       wm: {
         style: 'editorial', align: 'left', size: 1, ink: 'auto',
+        titleFont: 'auto', specFont: 'auto',
         title: '', captionOn: false, caption: '', params: defaultParams()
       },
       dateStamp: { on: false, text: '' },
@@ -89,7 +106,7 @@
 
   function readPrefs() {
     try {
-      var raw = window.localStorage.getItem(PREF_KEY);
+      var raw = window.localStorage.getItem(PREF_KEY) || window.localStorage.getItem(LEGACY_PREF_KEY);
       return raw ? JSON.parse(raw) : null;
     } catch (err) {
       return null;
@@ -103,24 +120,19 @@
       var pf = prefs.frame;
       var base = JY.PRESETS[pf.preset];
       if (base) {
-        s.frame.preset = pf.preset;
-        s.frame.typeScale = base.typeScale;
+        s.frame = frameFromPreset(pf.preset);
       } else {
         s.frame.preset = 'custom';
-      }
-      if (isHexColor(pf.paper)) s.frame.paper = pf.paper.toLowerCase();
-      if (isNum(pf.margin)) s.frame.margin = Math.min(0.12, Math.max(0.03, pf.margin));
-      if (isNum(pf.bottom)) s.frame.bottom = Math.min(0.34, Math.max(0.15, pf.bottom));
-      if (isNum(pf.radius)) s.frame.radius = Math.min(0.045, Math.max(0, pf.radius));
-      if (isNum(pf.grain)) s.frame.grain = Math.min(1, Math.max(0, pf.grain));
-      if (base) {
-        s.frame.margin = base.margin;
-        s.frame.bottom = base.bottom;
-        s.frame.radius = base.radius;
-        s.frame.grain = base.grain;
-        s.frame.paper = base.paper;
-      } else if (isNum(pf.typeScale)) {
-        s.frame.typeScale = Math.min(1.2, Math.max(0.6, pf.typeScale));
+        if (isHexColor(pf.paper)) s.frame.paper = pf.paper.toLowerCase();
+        if (isNum(pf.margin)) s.frame.margin = clampNum(pf.margin, 0.03, 0.12);
+        if (isNum(pf.top)) s.frame.top = clampNum(pf.top, 0.03, 0.12);
+        else if (isNum(pf.margin)) s.frame.top = clampNum(pf.margin, 0.03, 0.12);
+        if (isNum(pf.bottom)) s.frame.bottom = clampNum(pf.bottom, 0.12, 0.36);
+        if (isNum(pf.radius)) s.frame.radius = clampNum(pf.radius, 0, 0.06);
+        if (isNum(pf.grain)) s.frame.grain = clampNum(pf.grain, 0, 1);
+        if (isNum(pf.typeScale)) s.frame.typeScale = clampNum(pf.typeScale, 0.6, 1.2);
+        if (isHexColor(pf.accent)) s.frame.accent = pf.accent.toLowerCase();
+        if (pf.deco && typeof pf.deco === 'object') s.frame.deco = cloneDeco(pf.deco);
       }
     }
 
@@ -134,6 +146,8 @@
       if (pw.align === 'left' || pw.align === 'center' || pw.align === 'right') s.wm.align = pw.align;
       if (isNum(pw.size)) s.wm.size = Math.min(1.3, Math.max(0.8, pw.size));
       if (pw.ink === 'auto' || pw.ink === 'ink' || pw.ink === 'cream' || pw.ink === 'orange') s.wm.ink = pw.ink;
+      if (typeof pw.titleFont === 'string' && (pw.titleFont === 'auto' || JY.FONTS[pw.titleFont])) s.wm.titleFont = pw.titleFont;
+      if (typeof pw.specFont === 'string' && (pw.specFont === 'auto' || JY.FONTS[pw.specFont])) s.wm.specFont = pw.specFont;
     }
 
     if (prefs.exp && typeof prefs.exp === 'object') {
@@ -152,11 +166,15 @@
         var data = {
           frame: {
             preset: state.frame.preset, paper: state.frame.paper, margin: state.frame.margin,
-            bottom: state.frame.bottom, radius: state.frame.radius, grain: state.frame.grain,
-            typeScale: state.frame.typeScale
+            top: state.frame.top, bottom: state.frame.bottom, radius: state.frame.radius,
+            grain: state.frame.grain, typeScale: state.frame.typeScale,
+            accent: state.frame.accent, deco: state.frame.deco
           },
           crop: { ratio: state.crop.ratio },
-          wm: { style: state.wm.style, align: state.wm.align, size: state.wm.size, ink: state.wm.ink },
+          wm: {
+            style: state.wm.style, align: state.wm.align, size: state.wm.size, ink: state.wm.ink,
+            titleFont: state.wm.titleFont, specFont: state.wm.specFont
+          },
           exp: { bg: state.exp.bg, format: state.exp.format, longEdge: state.exp.longEdge }
         };
         window.localStorage.setItem(PREF_KEY, JSON.stringify(data));
@@ -211,21 +229,81 @@
      动态界面构建
      ====================================================================== */
 
-  function buildPresetGrid() {
-    dom.presetGrid.innerHTML = JY.PRESET_IDS.map(function (id) {
+  function presetThumbStyle(p) {
+    var m = (p.margin * 170).toFixed(1);
+    var t = ((p.top != null ? p.top : p.margin) * 170).toFixed(1);
+    var b = (p.bottom * 138).toFixed(1);
+    var pr = Math.max(1, Math.round(p.radius * 120));
+    var style = '--paper:' + p.paper + ';--m:' + m + '%;--t:' + t + '%;--b:' + b + '%;--pr:' + pr + 'px;--accent:' + (p.accent || JY.DEFAULT_ACCENT);
+    var d = p.deco || {};
+    if (d.band && d.band.color) {
+      var bh = clampNum(d.band.height || 0.035, 0.004, 0.06) * 100 / 1.12;
+      style += ';--band-c:' + d.band.color + ';--band-h:' + bh.toFixed(2) + '%';
+    }
+    return style;
+  }
+
+  function presetThumbAttrs(p) {
+    var attrs = '';
+    var d = p.deco || {};
+    if (d.band && d.band.color) attrs += ' data-band="' + (d.band.side === 'top' ? 'top' : 'bottom') + '"';
+    if (d.sprocket) attrs += ' data-deco="sprocket"';
+    if (d.ring) attrs += ' data-ring="1"';
+    if (d.keyline) attrs += ' data-keyline="1"';
+    return attrs;
+  }
+
+  function renderPresetCards() {
+    var ids = JY.PRESET_IDS.filter(function (id) {
+      return presetFilter === 'all' || JY.PRESETS[id].group === presetFilter;
+    });
+    dom.presetGrid.innerHTML = ids.map(function (id) {
       var p = JY.PRESETS[id];
-      var m = (p.margin * 170).toFixed(1);
-      var b = (p.bottom * 138).toFixed(1);
-      var pr = Math.max(1, Math.round(p.radius * 120));
       return '<button class="preset-card" type="button" data-preset="' + id + '" aria-pressed="false" title="' + p.name + ' · ' + p.en + '">' +
-        '<span class="p-thumb" style="--paper:' + p.paper + ';--m:' + m + '%;--b:' + b + '%;--pr:' + pr + 'px"></span>' +
+        '<span class="p-thumb"' + presetThumbAttrs(p) + ' style="' + presetThumbStyle(p) + '"></span>' +
         '<span class="preset-name">' + p.name + '</span>' +
         '<span class="preset-en">' + p.en + '</span>' +
         '</button>';
     }).join('');
+    updatePresetIndicator();
+  }
 
-    $$('.preset-card', dom.presetGrid).forEach(function (btn) {
-      btn.addEventListener('click', function () { selectPreset(btn.getAttribute('data-preset')); });
+  function buildPresetGrid() {
+    dom.presetGroups.innerHTML = JY.PRESET_GROUPS.map(function (g) {
+      return '<button class="group-chip' + (g.id === presetFilter ? ' is-active' : '') + '" type="button" data-group="' + g.id + '" aria-pressed="' + (g.id === presetFilter ? 'true' : 'false') + '">' + g.label + '</button>';
+    }).join('');
+    $$('.group-chip', dom.presetGroups).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        presetFilter = btn.getAttribute('data-group');
+        $$('.group-chip', dom.presetGroups).forEach(function (b) {
+          var active = b.getAttribute('data-group') === presetFilter;
+          b.classList.toggle('is-active', active);
+          b.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+        renderPresetCards();
+        dom.tabScroll.scrollTop = 0;
+      });
+    });
+    dom.presetGrid.addEventListener('click', function (e) {
+      var card = e.target && e.target.closest ? e.target.closest('.preset-card') : null;
+      if (card) selectPreset(card.getAttribute('data-preset'));
+    });
+    renderPresetCards();
+  }
+
+  function buildFontRow(container, key) {
+    container.innerHTML = JY.FONT_OPTIONS.map(function (f) {
+      var style = f.id === 'auto' ? '' : " style='font-family:" + JY.FONTS[f.id] + "'";
+      return '<button class="font-chip" type="button" data-font="' + f.id + '" aria-pressed="false"' + style + '>' +
+        '<b>Aa</b><span>' + f.label + '</span></button>';
+    }).join('');
+    $$('.font-chip', container).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.wm[key] = btn.getAttribute('data-font');
+        syncWmUI();
+        requestRender();
+        scheduleSave();
+      });
     });
   }
 
@@ -367,12 +445,8 @@
      ====================================================================== */
 
   function selectPreset(id) {
-    var p = JY.PRESETS[id];
-    if (!p) return;
-    state.frame = {
-      preset: id, paper: p.paper, margin: p.margin, bottom: p.bottom,
-      radius: p.radius, grain: p.grain, typeScale: p.typeScale
-    };
+    if (!JY.PRESETS[id]) return;
+    state.frame = frameFromPreset(id);
     syncFrameUI();
     updateExportInfo();
     requestRender();
@@ -455,6 +529,7 @@
     });
 
     setRange(dom.marginRange, f.margin * 100, dom.marginVal, trimNum(f.margin * 100) + '%');
+    setRange(dom.topRange, (f.top != null ? f.top : f.margin) * 100, dom.topVal, trimNum((f.top != null ? f.top : f.margin) * 100) + '%');
     setRange(dom.bottomRange, f.bottom * 100, dom.bottomVal, trimNum(f.bottom * 100) + '%');
     setRange(dom.radiusRange, f.radius * 100, dom.radiusVal, trimNum(f.radius * 100) + '%');
     setRange(dom.grainRange, f.grain * 100, dom.grainVal, String(Math.round(f.grain * 100)));
@@ -512,6 +587,19 @@
     });
 
     setRange(dom.wmSize, wm.size * 100, dom.wmSizeVal, Math.round(wm.size * 100) + '%');
+
+    var titleFont = wm.titleFont || 'auto';
+    $$('.font-chip', dom.titleFontRow).forEach(function (btn) {
+      var active = btn.getAttribute('data-font') === titleFont;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+    var specFont = wm.specFont || 'auto';
+    $$('.font-chip', dom.specFontRow).forEach(function (btn) {
+      var active = btn.getAttribute('data-font') === specFont;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
   }
 
   function applyStageBg() {
@@ -604,7 +692,10 @@
       return;
     }
     if (count > 0) {
-      el.textContent = '已从 EXIF 读取 ' + count + ' 项信息，下面每一项都可以继续修改。';
+      var tip = info && info.cameraLine
+        ? '已识别机型 ' + info.cameraLine + '，共读取 ' + count + ' 项信息，下面每一项都可以继续修改。'
+        : '已从 EXIF 读取 ' + count + ' 项信息，下面每一项都可以继续修改。';
+      el.textContent = tip;
       el.classList.add('is-ok');
     } else {
       el.textContent = '未在这张照片里找到 EXIF，可在下面手动填写机型与参数。';
@@ -791,7 +882,7 @@
         else toast('照片已就位，未检测到 EXIF，可手动填写水印');
       }
     }).catch(function (err) {
-      if (window.console && console.warn) console.warn('[即影] 照片读取失败：', err);
+      if (window.console && console.warn) console.warn('[LINKS] 照片读取失败：', err);
       errorToast('无法读取这张照片，可能是当前浏览器不支持的格式（如 HEIC）。请转为 JPG 或 PNG 后再试。', 4800);
     }).then(function () {
       setLoading(false);
@@ -811,7 +902,7 @@
       var file = new File([bytes], entry.name || (id + '-demo.jpg'), { type: 'image/jpeg' });
       return loadPhotoFromFile(file, { silent: false });
     } catch (err) {
-      if (window.console && console.warn) console.warn('[即影] 示例载入失败：', err);
+      if (window.console && console.warn) console.warn('[LINKS] 示例载入失败：', err);
       errorToast('示例照片载入失败，直接选择本地照片即可。');
       return Promise.resolve();
     }
@@ -861,7 +952,7 @@
       JY.drawFrame(ctx, state, wpx);
       previewMeta = { wcss: wcss, hcss: hcss, wpx: wpx, hpx: hpx };
     } catch (err) {
-      if (window.console && console.warn) console.warn('[即影] 预览绘制失败：', err);
+      if (window.console && console.warn) console.warn('[LINKS] 预览绘制失败：', err);
     }
   }
 
@@ -962,7 +1053,7 @@
     function pad(n) { return ('0' + n).slice(-2); }
     var stamp = '' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '-' + pad(d.getHours()) + pad(d.getMinutes());
     var style = state.frame.preset && state.frame.preset !== 'custom' ? state.frame.preset : 'custom';
-    return 'jiying-' + style + '-' + stamp + '.' + (format === 'jpeg' ? 'jpg' : 'png');
+    return 'links-' + style + '-' + stamp + '.' + (format === 'jpeg' ? 'jpg' : 'png');
   }
 
   function makeShareFile() {
@@ -1053,7 +1144,7 @@
         dom.shareBtn.hidden = nativeBridge ? true : !canShareCurrent();
       }).catch(function (err) {
         if (seq !== exportSeq) return;
-        if (window.console && console.warn) console.warn('[即影] 导出失败：', err);
+        if (window.console && console.warn) console.warn('[LINKS] 导出失败：', err);
         closeModal();
         errorToast('导出没有成功，请尝试降低清晰度或更换一张照片。', 4200);
       });
@@ -1075,12 +1166,12 @@
     dom.downloadBtn.disabled = true;
     dom.downloadBtnLabel.textContent = '正在准备…';
     blobToBase64(exp.blob).then(function (base64) {
-      return bridge.saveAndShare({ filename: exp.filename, base64: base64, title: '即影 · 拍立得' });
+      return bridge.saveAndShare({ filename: exp.filename, base64: base64, title: 'LINKS · 拍立得' });
     }).then(function (res) {
       dom.downloadBtnLabel.textContent = '保存到相册';
       if (res && res.cancelled) toast('已取消，成片还在');
     }).catch(function (err) {
-      if (window.console && console.warn) console.warn('[即影] 保存到相册失败：', err);
+      if (window.console && console.warn) console.warn('[LINKS] 保存到相册失败：', err);
       dom.downloadBtnLabel.textContent = '保存到相册';
       errorToast('没有保存成功，请再试一次，或改用 2K 清晰度。', 3800);
     }).then(function () {
@@ -1113,7 +1204,7 @@
       toast('当前浏览器不支持分享文件，请先保存图片');
       return;
     }
-    var payload = { files: [file], title: '即影 · 拍立得', text: '用即影冲洗的拍立得照片' };
+    var payload = { files: [file], title: 'LINKS · 拍立得', text: '用 LINKS 冲洗的拍立得照片' };
     navigator.share(payload).catch(function (err) {
       if (err && err.name === 'AbortError') return;
       toast('分享没有完成，可以先保存图片再发送');
@@ -1362,6 +1453,7 @@
     dom.tabs = document.querySelector('.tabs');
     dom.tabScroll = $('tabScroll');
 
+    dom.presetGroups = $('presetGroups');
     dom.presetGrid = $('presetGrid');
     dom.presetState = $('presetState');
     dom.paperSwatches = $('paperSwatches');
@@ -1369,6 +1461,8 @@
     dom.ratioChips = $('ratioChips');
     dom.marginRange = $('marginRange');
     dom.marginVal = $('marginVal');
+    dom.topRange = $('topRange');
+    dom.topVal = $('topVal');
     dom.bottomRange = $('bottomRange');
     dom.bottomVal = $('bottomVal');
     dom.radiusRange = $('radiusRange');
@@ -1378,6 +1472,8 @@
 
     dom.wmStyleGrid = $('wmStyleGrid');
     dom.wmTitle = $('wmTitle');
+    dom.titleFontRow = $('titleFontRow');
+    dom.specFontRow = $('specFontRow');
     dom.exifNote = $('exifNote');
     dom.paramList = $('paramList');
     dom.captionSwitch = $('captionSwitch');
@@ -1424,6 +1520,8 @@
     buildPaperSwatches();
     buildRatioChips();
     buildWmStyleGrid();
+    buildFontRow(dom.titleFontRow, 'titleFont');
+    buildFontRow(dom.specFontRow, 'specFont');
     buildInkRow();
     buildParamList();
     buildExportUI();
@@ -1446,7 +1544,15 @@
     input.addEventListener('input', function () {
       var v = parseFloat(input.value);
       if (!isFinite(v)) return;
+      var oldVal = state.frame[key];
       state.frame[key] = v * scale;
+      if (key === 'margin') {
+        var curTop = state.frame.top != null ? state.frame.top : oldVal;
+        if (Math.abs(curTop - oldVal) < 0.0002) {
+          state.frame.top = state.frame.margin;
+          if (dom.topRange) setRange(dom.topRange, state.frame.top * 100, dom.topVal, trimNum(state.frame.top * 100) + '%');
+        }
+      }
       state.frame.preset = 'custom';
       input.style.setProperty('--p', rangePercent(input) + '%');
       format(v);
@@ -1473,7 +1579,7 @@
         promptEvent.prompt();
         if (promptEvent.userChoice && promptEvent.userChoice.then) {
           promptEvent.userChoice.then(function (choice) {
-            if (choice && choice.outcome === 'accepted') toast('即影已安装，可以从桌面直接打开');
+            if (choice && choice.outcome === 'accepted') toast('LINKS 已安装，可以从桌面直接打开');
           }).catch(function () { /* ignore */ });
         }
       });
@@ -1481,7 +1587,7 @@
     window.addEventListener('appinstalled', function () {
       installPrompt = null;
       if (dom.installBtn) dom.installBtn.hidden = true;
-      toast('即影已安装到桌面');
+      toast('LINKS 已安装到桌面');
     });
 
     /* 固定页面缩放：App 内禁止双指 / 双击放大页面（画布双击回正不受影响） */
@@ -1533,6 +1639,7 @@
 
     /* 相框滑块 */
     bindFrameSlider(dom.marginRange, 'margin', 0.01, function (v) { dom.marginVal.textContent = trimNum(v) + '%'; });
+    bindFrameSlider(dom.topRange, 'top', 0.01, function (v) { dom.topVal.textContent = trimNum(v) + '%'; });
     bindFrameSlider(dom.bottomRange, 'bottom', 0.01, function (v) { dom.bottomVal.textContent = trimNum(v) + '%'; });
     bindFrameSlider(dom.radiusRange, 'radius', 0.01, function (v) { dom.radiusVal.textContent = trimNum(v) + '%'; });
     bindFrameSlider(dom.grainRange, 'grain', 0.01, function (v) { dom.grainVal.textContent = String(Math.round(v)); });
@@ -1704,7 +1811,7 @@
     if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
     window.addEventListener('load', function () {
       navigator.serviceWorker.register('sw.js').catch(function (err) {
-        if (window.console && console.info) console.info('[即影] 离线缓存未启用：', err && err.message);
+        if (window.console && console.info) console.info('[LINKS] 离线缓存未启用：', err && err.message);
       });
     });
   }

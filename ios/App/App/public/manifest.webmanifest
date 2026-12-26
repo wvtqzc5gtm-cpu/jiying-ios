@@ -1,7 +1,7 @@
 {
-  "name": "即影 · 拍立得工坊",
-  "short_name": "即影",
-  "description": "给手机或相机里的照片加上拍立得相纸边框，自动读取并自定义相机参数水印。本地处理，照片不上传。",
+  "name": "LINKS · 拍立得工坊",
+  "short_name": "LINKS",
+  "description": "LINKS 给手机或相机里的照片加上拍立得与胶片相框，自动识别相机品牌与参数，字体、边框均可自定义。本地处理，照片不上传。",
   "lang": "zh-CN",
   "dir": "ltr",
   "start_url": "./index.html",

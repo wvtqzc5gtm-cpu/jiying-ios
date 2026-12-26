@@ -145,7 +145,10 @@ def draw_splash(icon):
             w = d.textlength(text, font=font)
             d.text(((W - w) / 2, y), text, font=font, fill=fill)
 
-    centered("即影", cjk, 1520, (30, 28, 25), spacing=26)
+    latin_title = load_font([r"C:\Windows\Fonts\georgiab.ttf", r"C:\Windows\Fonts\timesbd.ttf",
+                             "/System/Library/Fonts/Supplemental/Georgia Bold.ttf", "/System/Library/Fonts/NewYork.ttf",
+                             "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf"], 150)
+    centered("LINKS", latin_title, 1512, (30, 28, 25), spacing=18)
     centered("INSTANT PHOTO STUDIO", latin, 1752, (143, 131, 114), spacing=14)
     return canvas.convert("RGB")
 

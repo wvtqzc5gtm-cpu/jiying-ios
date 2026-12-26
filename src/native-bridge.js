@@ -1,4 +1,4 @@
-// 即影 · iOS 原生桥
+// LINKS · iOS 原生桥
 // 由 scripts/build-native-bridge.mjs 打包成 ios-app/www/native-bridge.js。
 // 仅在 Capacitor 原生容器内生效；普通浏览器里 isNative() 返回 false，不会调用任何插件。
 import { Capacitor } from '@capacitor/core';
@@ -29,7 +29,7 @@ function saveAndShare(opts) {
     return Filesystem.getUri({ path: path, directory: Directory.Cache });
   }).then(function (uri) {
     return Share.share({
-      title: opts.title || '即影 · 拍立得',
+      title: opts.title || 'LINKS · 拍立得',
       files: [uri.uri]
     }).then(function (res) {
       return { uri: uri.uri, activityType: res && res.activityType ? res.activityType : '', cancelled: false };

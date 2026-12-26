@@ -1,5 +1,5 @@
 /* ==========================================================================
-   即影 · 拍立得工坊
+   LINKS · 拍立得工坊
    ========================================================================== */
 
 :root {
@@ -111,10 +111,10 @@ button:focus-visible, input:focus-visible, label:focus-within {
 .brand-text h1 {
   margin: 0;
   font-family: var(--font-serif);
-  font-size: 26px;
+  font-size: 25px;
   line-height: 1.05;
   font-weight: 800;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.12em;
   color: var(--ink);
 }
 
@@ -410,6 +410,41 @@ button:focus-visible, input:focus-visible, label:focus-within {
 
 .field-note.is-ok { color: #527061; }
 
+/* ---------------- 相框分类 ---------------- */
+
+.preset-groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.group-chip {
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.42);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+  transition: background 0.16s, border-color 0.16s, color 0.16s, box-shadow 0.16s;
+}
+
+.group-chip:hover {
+  border-color: var(--line-strong);
+  color: var(--ink-2);
+  background: rgba(255, 255, 255, 0.78);
+}
+
+.group-chip.is-active {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fbf7ef;
+  box-shadow: 0 4px 10px rgba(29, 27, 24, 0.18);
+}
+
 /* ---------------- 相框风格 ---------------- */
 
 .preset-grid {
@@ -464,9 +499,18 @@ button:focus-visible, input:focus-visible, label:focus-within {
   max-width: 56px;
   aspect-ratio: 1 / 1.12;
   border-radius: 3px;
-  background: var(--paper);
+  background-color: var(--paper);
   box-shadow: 0 4px 9px rgba(30, 22, 12, 0.22), 0 0 0 0.5px rgba(0, 0, 0, 0.08);
   overflow: hidden;
+}
+
+.p-thumb[data-deco="sprocket"] {
+  background-image:
+    radial-gradient(circle at center, rgba(244, 240, 230, 0.92) 0 27%, transparent 31%),
+    radial-gradient(circle at center, rgba(244, 240, 230, 0.92) 0 27%, transparent 31%);
+  background-size: 9px 10px;
+  background-position: 2px 2px, calc(100% - 3px) 2px;
+  background-repeat: repeat-y;
 }
 
 .p-thumb::before {
@@ -474,14 +518,33 @@ button:focus-visible, input:focus-visible, label:focus-within {
   position: absolute;
   left: var(--m);
   right: var(--m);
-  top: var(--m);
+  top: var(--t, var(--m));
   bottom: var(--b);
   border-radius: var(--pr, 1.5px);
   background: #a9bcc3 url("assets/samples/seaside.jpg") center / cover no-repeat;
   box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.1);
 }
 
+.p-thumb[data-ring="1"]::before {
+  box-shadow: inset 0 0 0 1.3px var(--accent, #db562c), inset 0 0 0 0.5px rgba(0, 0, 0, 0.1);
+}
+
+.p-thumb[data-band]::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: var(--band-h, 3%);
+  background: var(--band-c, #db562c);
+}
+.p-thumb[data-band="bottom"]::after { bottom: 0; }
+.p-thumb[data-band="top"]::after { top: 0; }
+
 .preset-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 12px;
   font-weight: 700;
   color: var(--ink-2);
@@ -489,9 +552,13 @@ button:focus-visible, input:focus-visible, label:focus-within {
 }
 
 .preset-en {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 7.5px;
   font-weight: 750;
-  letter-spacing: 0.13em;
+  letter-spacing: 0.11em;
   color: var(--muted-2);
   line-height: 1;
 }
@@ -962,6 +1029,61 @@ button:focus-visible, input:focus-visible, label:focus-within {
 }
 .param-input:focus-visible { outline: none; }
 .param-row:not(.is-on) .param-input { color: var(--muted); font-weight: 500; }
+
+/* ---------------- 字体选择 ---------------- */
+
+.font-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.font-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  padding: 7px 9px 6px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.42);
+  color: var(--ink-2);
+  text-align: left;
+  transition: background 0.16s, border-color 0.16s, color 0.16s, transform 0.16s, box-shadow 0.16s;
+}
+
+.font-chip b {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: 0.01em;
+}
+
+.font-chip span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-sans);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--muted);
+}
+
+.font-chip:hover {
+  border-color: var(--line-strong);
+  background: rgba(255, 255, 255, 0.8);
+}
+
+.font-chip.is-active {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fbf7ef;
+  box-shadow: 0 4px 10px rgba(29, 27, 24, 0.18);
+}
+.font-chip.is-active span { color: rgba(251, 247, 239, 0.72); }
 
 /* ---------------- 开关 ---------------- */
 
@@ -2191,6 +2313,8 @@ button:focus-visible, input:focus-visible, label:focus-within {
 
   .preset-grid { gap: 6px; }
   .p-thumb { max-width: 54px; }
+  .preset-groups { gap: 5px; }
+  .group-chip { height: 29px; padding: 0 11px; font-size: 11.5px; }
   .text-input, .param-input { font-size: 16px; }
   .param-input { height: 36px; }
   .wm-demo { height: 36px; }
@@ -2259,6 +2383,10 @@ button:focus-visible, input:focus-visible, label:focus-within {
   .photo-strip { margin-left: 12px; margin-right: 12px; }
   .preset-grid { gap: 5px; }
   .preset-card { padding-left: 2px; padding-right: 2px; }
+  .font-grid { gap: 5px; }
+  .font-chip { padding: 6px 7px 5px; }
+  .font-chip b { font-size: 15px; }
+  .font-chip span { font-size: 9.5px; }
   .two-col { grid-template-columns: 1fr; gap: 14px; }
   .ink-chip { padding: 0 9px; }
   .zoom-range { width: 78px; }

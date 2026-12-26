@@ -57,12 +57,12 @@ jobs:
           mkdir -p "$RUNNER_TEMP/ipa/Payload"
           cp -R "$APP_PATH" "$RUNNER_TEMP/ipa/Payload/"
           cd "$RUNNER_TEMP/ipa"
-          zip -qry "$GITHUB_WORKSPACE/Jiying-unsigned.ipa" Payload
-          ls -lh "$GITHUB_WORKSPACE/Jiying-unsigned.ipa"
+          zip -qry "$GITHUB_WORKSPACE/Links-unsigned.ipa" Payload
+          ls -lh "$GITHUB_WORKSPACE/Links-unsigned.ipa"
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Jiying-unsigned-ipa
-          path: Jiying-unsigned.ipa
+          name: Links-unsigned-ipa
+          path: Links-unsigned.ipa
           retention-days: 30

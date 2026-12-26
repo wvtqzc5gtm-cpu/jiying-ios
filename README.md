@@ -1,10 +1,12 @@
-# 即影 · 拍立得工坊 — iOS App（Capacitor 封装）
+# LINKS · 拍立得工坊 — iOS App（Capacitor 封装）
 
-把网页版「即影」原样装进原生 iOS App：离线可用、照片仍在本机处理，导出成片后通过系统面板保存到相册或分享。
+把网页版「LINKS · 拍立得工坊」原样装进原生 iOS App：离线可用、照片仍在本机处理，导出成片后通过系统面板保存到相册或分享。
+
+功能要点：导入照片后自动读取 EXIF 识别品牌与机型（富士 / 佳能 / 索尼 / 尼康 / 徕卡 / 松下 / 哈苏 / 理光 / 哈苏以外的手机品牌等 30+ 品牌），也可手动编辑；22 款相框（拍立得 / 胶片 / 画册 / 品牌四组）；机型与拍摄参数可分别切换 9 种字体。
 
 | 项目 | 值 |
 | --- | --- |
-| 应用显示名 | 即影 |
+| 应用显示名 | LINKS（Bundle ID 仍为 `com.jiying.instantphoto`，覆盖安装不会变成第二个 App） |
 | Bundle ID | `com.jiying.instantphoto`（可改，见下文） |
 | 最低系统 | iOS 15.0 |
 | 壳技术 | Capacitor 8.7.2（Swift Package Manager，无需 CocoaPods） |
@@ -61,19 +63,19 @@ npx cap open ios     # 自动打开 ios/App/App.xcodeproj
 
 ## 方式二：没有 Mac —— GitHub Actions 云构建免签名 IPA
 
-仓库里已准备好工作流，会在 GitHub 的 macOS 机器上自动编译并产出 `Jiying-unsigned.ipa`。
+仓库里已准备好工作流，会在 GitHub 的 macOS 机器上自动编译并产出 `Links-unsigned.ipa`。
 
 **做法 A（推荐）：推送整个工作区**
 
 ```bash
 git init -b main
 git add .
-git commit -m "feat: 即影 iOS 封装"
+git commit -m "feat: LINKS iOS 封装"
 git remote add origin https://github.com/<你的账号>/<仓库名>.git
 git push -u origin main
 ```
 
-打开 GitHub 仓库 → **Actions** → 左侧 **生成 iOS 免签名 IPA** → 右侧 **Run workflow**。构建约 3–8 分钟，完成后在该次运行的 **Artifacts** 里下载 `Jiying-unsigned-ipa`，解压得到 `Jiying-unsigned.ipa`。
+打开 GitHub 仓库 → **Actions** → 左侧 **生成 iOS 免签名 IPA** → 右侧 **Run workflow**。构建约 3–8 分钟，完成后在该次运行的 **Artifacts** 里下载 `Links-unsigned-ipa`，解压得到 `Links-unsigned.ipa`。
 
 **做法 B：只推送 `ios-app/` 文件夹**
 
@@ -81,7 +83,7 @@ git push -u origin main
 cd ios-app
 git init -b main
 git add .
-git commit -m "feat: 即影 iOS"
+git commit -m "feat: LINKS iOS"
 git remote add origin https://github.com/<你的账号>/<仓库名>.git
 git push -u origin main
 ```
@@ -93,7 +95,7 @@ git push -u origin main
 云构建产物是**未签名**的，不能直接安装，需要用电脑上的自签名工具用你的 Apple ID 重签并安装：
 
 1. 在 Windows / macOS 安装 [Sideloadly](https://sideloadly.io/)（或 AltStore / 爱思助手等）。
-2. 用数据线连接 iPhone，把 `Jiying-unsigned.ipa` 拖进 Sideloadly，输入你的 Apple ID，开始签名安装。
+2. 用数据线连接 iPhone，把 `Links-unsigned.ipa` 拖进 Sideloadly，输入你的 Apple ID，开始签名安装。
 3. 首次安装后在 iPhone 上信任开发者证书（同上）。
 4. 免费 Apple ID：7 天后过期需重签；AltStore 可在同一 Wi-Fi 下自动续签。付费开发者账号：有效期 1 年。
 
@@ -123,7 +125,7 @@ iOS 的 WKWebView 不支持网页的 `<a download>` 保存 blob，所以原生�
 
 ### 2. 外观与系统适配
 
-- **图标与启动屏**：`ios/App/App/Assets.xcassets/` 已替换为即影的橙色拍立得图标（1024×1024 RGB，无透明通道）和米白启动屏（2732×2732，中央图标 +「即影 / INSTANT PHOTO STUDIO」）。重新生成：`python scripts/make-ios-assets.py`（需要 Pillow）。
+- **图标与启动屏**：`ios/App/App/Assets.xcassets/` 已替换为 LINKS 的橙色拍立得图标（1024×1024 RGB，无透明通道）和米白启动屏（2732×2732，中央图标 +「LINKS / INSTANT PHOTO STUDIO」）。重新生成：`python scripts/make-ios-assets.py`（需要 Pillow）。
 - **权限文案**：`Info.plist` 已添加 `NSPhotoLibraryUsageDescription`、`NSPhotoLibraryAddUsageDescription`、`NSCameraUsageDescription` 与 `ITSAppUsesNonExemptEncryption = false`。
 - **安全区**：`viewport-fit=cover` + `styles.css` 中 `html.is-native` 补丁，按 `env(safe-area-inset-*)` 适配灵动岛 / 刘海、横屏圆角与底部 Home 指示条。
 - **WebView 行为**：`contentInset: never`、关闭整体滚动回弹与链接预览、禁止缩放；编辑面板内部滚动与画布拖动不受影响。
@@ -162,13 +164,14 @@ npm run sync        # = 重新生成 www + cap sync ios（更新 App 内置网�
 - **Xcode 报找不到 Swift Package**：检查网络（需要访问 GitHub 拉取 `capacitor-swift-pm`），然后 File → Packages → Reset Package Caches，再 Build。
 - **真机列表里没有 iPhone**：确认数据线支持传输、手机已点「信任此电脑」、iPhone 已开启开发者模式。
 - **点保存后相册里找不到**：图片是在系统分享面板里点「存储图像」后才写入的，保存位置在「照片 → 最近项目」。
-- **相机 / 相册权限被拒**：设置 → 即影 → 照片，改为「所有照片」或「添加照片」。
+- **相机 / 相册权限被拒**：设置 → LINKS → 照片，改为「所有照片」或「添加照片」。
 - **想改包名 / 应用名**：改 `capacitor.config.json` 的 `appId` / `appName` 后执行 `npm run sync`，并在 Xcode 的 Signing 里确认 Bundle Identifier 与 Team。
 
 ## 当前验证情况
 
-- 网页版回归：`tests/functional.js` 87 项全过；`tests/mobile.js` 无异常；`tests/offline-file.js` 离线重载与 `file://` 直开正常（缓存版本 `jiying-v1.0.2`）。
+- 网页版回归：`tests/functional.js` 87 项全过；`tests/mobile.js` 无异常；`tests/offline-file.js` 离线重载与 `file://` 直开正常（缓存版本 `links-v1.1.0`）。
 - 原生桥模拟（Edge + mock `JYNative`，加载 `ios-app/www`）：`tests/native-bridge.js` 29 项全过 —— 原生模式下按钮切换为「保存到相册」、分享按钮隐藏、传给原生的文件名 / PNG / JPEG 数据与界面导出一致、失败提示与按钮恢复；同一份打包后的 `native-bridge.js` 在普通浏览器里加载正常、`isNative()` 为 false，仍显示「保存图片」，不产生任何异常。
 - iOS 工程：Capacitor 8.7.2 CLI 以 SPM 生成；`Package.swift` 已包含 Filesystem / Share；`Info.plist`、共享 Scheme、图标（1024 RGB）、启动屏（2732）已校验。
 - 工程完整性校验 34 项全过（配置 / SPM 清单 / pbxproj / Scheme / Info.plist / 图标启动屏 / 内置网页包逐字节比对 / 两份工作流）。
+- LINKS 1.1 改版（无头 Chrome 实测 25 项全过）：页面与原生壳显示名均为 LINKS；示例图自动识别 `FUJIFILM X100VI`、导入 `cafe.jpg` 自动识别 `Canon EOS R6 Mark II`；机型可手动改写；22 款相框逐一选中并导出 PNG（长边 3072 px）全部成功；机型 / 参数字体切换生效；移动端 390×844 无横向溢出、分组筛选正常。
 - 未在本机执行：`xcodebuild` 编译与真机安装（Windows 环境无 Xcode）。若云端首次构建遇到 Xcode 版本或签名相关报错，优先看 Actions 日志里 `xcodebuild` 的最后 40 行。
