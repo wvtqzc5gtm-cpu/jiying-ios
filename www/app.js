@@ -1178,12 +1178,161 @@
   }
 
   /* ======================================================================
+     移动端底部面板：拖动收起 / 展开（上方预览随面板高度实时放大缩小）
+     ====================================================================== */
+
+  var SHEET_MQ = '(max-width: 900px) and (min-height: 541px)';
+  var SHEET_PEEK = 54;
+  var sheetDrag = null;
+  var sheetCollapsed = false;
+  var sheetAnimatingTimer = 0;
+  var safeBottomProbe = null;
+
+  function isSheetLayout() {
+    return !!(window.matchMedia && window.matchMedia(SHEET_MQ).matches);
+  }
+
+  function safeBottomInset() {
+    if (!safeBottomProbe) {
+      safeBottomProbe = document.createElement('div');
+      safeBottomProbe.setAttribute('aria-hidden', 'true');
+      safeBottomProbe.style.cssText = 'position:fixed;left:0;bottom:0;width:1px;height:0;padding-bottom:env(safe-area-inset-bottom);visibility:hidden;pointer-events:none;';
+      document.body.appendChild(safeBottomProbe);
+    }
+    var v = parseFloat(window.getComputedStyle(safeBottomProbe).paddingBottom);
+    return isFinite(v) ? v : 0;
+  }
+
+  function sheetBounds() {
+    var H = dom.app.clientHeight || window.innerHeight || 0;
+    var peek = SHEET_PEEK + safeBottomInset();
+    var base = H * (dom.app.classList.contains('is-portrait') ? 0.55 : 0.48);
+    base = Math.min(540, Math.max(326, base));
+    var max = Math.max(base, H - peek);
+    var min = Math.min(base, Math.max(220, H * 0.30));
+    return { H: H, peek: peek, base: base, max: max, min: min };
+  }
+
+  function sheetFade(stageH, b) {
+    var visible = b.H - stageH;
+    var full = b.peek + 150;
+    if (full <= b.peek) return 1;
+    var f = (visible - b.peek) / (full - b.peek);
+    return Math.max(0, Math.min(1, f));
+  }
+
+  function setSheetCollapsed(collapse, animate) {
+    if (!isSheetLayout()) return;
+    sheetCollapsed = !!collapse;
+    clearTimeout(sheetAnimatingTimer);
+    dom.app.classList.remove('is-sheet-dragging', 'is-sheet-compact');
+    if (animate) {
+      dom.app.classList.add('is-sheet-animating');
+      sheetAnimatingTimer = setTimeout(function () {
+        dom.app.classList.remove('is-sheet-animating');
+      }, 340);
+    }
+    dom.stage.style.height = '';
+    dom.app.classList.toggle('is-sheet-collapsed', sheetCollapsed);
+    dom.app.classList.toggle('is-sheet-compact', sheetCollapsed);
+    dom.panel.style.setProperty('--sheet-fade', sheetCollapsed ? '0' : '1');
+    if (dom.sheetHandle) dom.sheetHandle.setAttribute('aria-valuenow', sheetCollapsed ? '100' : '0');
+  }
+
+  function syncSheetLayout() {
+    if (!isSheetLayout()) {
+      sheetDrag = null;
+      sheetCollapsed = false;
+      dom.app.classList.remove('is-sheet-collapsed', 'is-sheet-dragging', 'is-sheet-animating', 'is-sheet-compact');
+      dom.stage.style.height = '';
+      dom.panel.style.removeProperty('--sheet-fade');
+      if (dom.sheetHandle) dom.sheetHandle.setAttribute('aria-valuenow', '0');
+      return;
+    }
+    if (sheetCollapsed) {
+      dom.app.classList.add('is-sheet-collapsed', 'is-sheet-compact');
+      dom.panel.style.setProperty('--sheet-fade', '0');
+    }
+  }
+
+  function startSheetPointer(e, source) {
+    if (!isSheetLayout() || modalOpen) return false;
+    if (e.pointerType === 'mouse' && e.button !== 0) return false;
+    sheetDrag = {
+      id: e.pointerId, source: source,
+      startX: e.clientX, startY: e.clientY,
+      startH: dom.stage.getBoundingClientRect().height,
+      bounds: sheetBounds(),
+      dragging: false, lastH: null
+    };
+    return true;
+  }
+
+  function onSheetHandleDown(e) {
+    if (!startSheetPointer(e, 'handle')) return;
+    e.preventDefault();
+    try { dom.sheetHandle.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+  }
+
+  function onSheetTabsDown(e) {
+    if (e.target && e.target.closest && e.target.closest('input, textarea, select')) return;
+    startSheetPointer(e, 'tabs');
+  }
+
+  function onSheetPointerMove(e) {
+    var d = sheetDrag;
+    if (!d || e.pointerId !== d.id) return;
+    var dy = e.clientY - d.startY;
+    var dx = e.clientX - d.startX;
+    if (!d.dragging) {
+      if (Math.abs(dy) < 7) return;
+      if (d.source === 'tabs' && Math.abs(dx) > Math.abs(dy) * 1.2) { sheetDrag = null; return; }
+      d.dragging = true;
+      dom.app.classList.add('is-sheet-dragging');
+      if (d.source === 'tabs') {
+        try { dom.tabs.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+      }
+    }
+    if (e.cancelable) e.preventDefault();
+    var b = d.bounds;
+    var h = Math.max(b.min, Math.min(b.max, d.startH + dy));
+    d.lastH = h;
+    dom.stage.style.height = h + 'px';
+    var f = sheetFade(h, b);
+    dom.panel.style.setProperty('--sheet-fade', f.toFixed(3));
+    dom.app.classList.toggle('is-sheet-compact', f < 0.12);
+  }
+
+  function onSheetPointerUp(e) {
+    var d = sheetDrag;
+    if (!d || (e && e.pointerId !== undefined && e.pointerId !== d.id)) return;
+    sheetDrag = null;
+    dom.app.classList.remove('is-sheet-dragging');
+    if (!d.dragging) {
+      if (d.source === 'handle' && e && e.type === 'pointerup') {
+        setSheetCollapsed(!sheetCollapsed, true);
+      }
+      return;
+    }
+    if (d.source === 'tabs') {
+      var swallow = function (ev) { ev.preventDefault(); ev.stopPropagation(); };
+      dom.tabs.addEventListener('click', swallow, true);
+      setTimeout(function () { dom.tabs.removeEventListener('click', swallow, true); }, 60);
+    }
+    var b = d.bounds;
+    var h = d.lastH === null ? d.startH : d.lastH;
+    var mid = b.base + (b.max - b.base) * 0.42;
+    setSheetCollapsed(h > mid, true);
+  }
+
+  /* ======================================================================
      事件绑定
      ====================================================================== */
 
   function cacheDom() {
     dom.app = $('app');
     dom.panel = $('panel');
+    dom.sheetHandle = $('sheetHandle');
     dom.stage = $('stage');
     dom.installBtn = $('installBtn');
     dom.stageCenter = $('stageCenter');
@@ -1334,6 +1483,24 @@
       if (dom.installBtn) dom.installBtn.hidden = true;
       toast('即影已安装到桌面');
     });
+
+    /* 固定页面缩放：App 内禁止双指 / 双击放大页面（画布双击回正不受影响） */
+    document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, { passive: false });
+    document.addEventListener('gesturechange', function (e) { e.preventDefault(); }, { passive: false });
+    document.addEventListener('gestureend', function (e) { e.preventDefault(); }, { passive: false });
+
+    if (dom.sheetHandle) {
+      dom.sheetHandle.addEventListener('pointerdown', onSheetHandleDown);
+      dom.sheetHandle.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSheetCollapsed(!sheetCollapsed, true); }
+        else if (e.key === 'ArrowDown') { e.preventDefault(); setSheetCollapsed(true, true); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); setSheetCollapsed(false, true); }
+      });
+    }
+    dom.tabs.addEventListener('pointerdown', onSheetTabsDown);
+    window.addEventListener('pointermove', onSheetPointerMove, { passive: false });
+    window.addEventListener('pointerup', onSheetPointerUp);
+    window.addEventListener('pointercancel', onSheetPointerUp);
 
     /* 选择照片 */
     dom.pickBtn.addEventListener('click', function () { dom.fileInput.click(); });
@@ -1524,7 +1691,11 @@
       ro.observe(dom.stageCenter);
     }
     window.addEventListener('resize', function () {
+      syncSheetLayout();
       if (state.photo) requestRender();
+    });
+    window.addEventListener('orientationchange', function () {
+      setTimeout(function () { syncSheetLayout(); if (state.photo) requestRender(); }, 220);
     });
   }
 

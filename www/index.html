@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>即影 · 拍立得工坊</title>
   <meta name="description" content="给手机或相机里的照片加上拍立得相纸边框，自动读取并自定义相机参数水印。本地处理，照片不上传。">
   <meta name="theme-color" content="#f4efe5">
@@ -19,7 +19,10 @@
   <div class="app" id="app">
     <!-- ============ 左侧控制面板 ============ -->
     <aside class="panel" id="panel" aria-label="编辑面板">
-      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-handle" id="sheetHandle" role="slider" tabindex="0" aria-label="编辑面板：向下拖动收起，向上拖动展开" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <span class="sheet-grip" aria-hidden="true"></span>
+        <span class="sheet-peek-label" aria-hidden="true">上滑展开编辑</span>
+      </div>
 
       <header class="brandbar">
         <div class="brand">

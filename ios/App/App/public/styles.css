@@ -34,6 +34,9 @@ body {
   color: var(--ink);
   background: #e4dccd;
   overflow: hidden;
+  touch-action: manipulation;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
@@ -2104,13 +2107,41 @@ button:focus-visible, input:focus-visible, label:focus-within {
   }
 
   .sheet-handle {
-    display: block;
+    display: flex;
     flex: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    width: 100%;
+    height: 22px;
+    margin: 0;
+    padding: 8px 0 4px;
+    background: transparent;
+    cursor: grab;
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  .sheet-handle:active { cursor: grabbing; }
+  .sheet-grip {
+    display: block;
     width: 38px;
     height: 4px;
-    margin: 9px auto 5px;
     border-radius: 99px;
     background: rgba(29, 27, 24, 0.18);
+    transition: width 0.2s ease, background 0.2s ease;
+  }
+  .sheet-handle:active .sheet-grip { width: 46px; background: rgba(29, 27, 24, 0.3); }
+  .sheet-handle:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; border-radius: 12px; }
+  .sheet-peek-label {
+    display: none;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    line-height: 1.2;
+    white-space: nowrap;
   }
 
   .brandbar { display: none; }
@@ -2163,6 +2194,45 @@ button:focus-visible, input:focus-visible, label:focus-within {
   .text-input, .param-input { font-size: 16px; }
   .param-input { height: 36px; }
   .wm-demo { height: 36px; }
+}
+
+/* 移动端底部编辑面板：拖动收起 / 展开，上方预览随面板高度实时缩放 */
+@media (max-width: 900px) and (min-height: 541px) {
+  .panel { overflow: hidden; }
+
+  .tabs { touch-action: none; }
+  .tabs, .tab-scroll, .panel-footer, .photo-strip {
+    opacity: var(--sheet-fade, 1);
+    transition: opacity 0.18s ease;
+  }
+
+  .app.is-sheet-dragging { -webkit-user-select: none; user-select: none; }
+  .app.is-sheet-dragging .stage { min-height: 0; max-height: none; transition: none; }
+  .app.is-sheet-dragging .tabs,
+  .app.is-sheet-dragging .tab-scroll,
+  .app.is-sheet-dragging .panel-footer,
+  .app.is-sheet-dragging .photo-strip { transition: none; }
+  .app.is-sheet-dragging .panel { box-shadow: 0 -16px 44px rgba(30, 22, 12, 0.22); }
+
+  .app.is-sheet-animating .stage {
+    transition: height 0.3s cubic-bezier(0.22, 0.75, 0.22, 1);
+  }
+
+  .app.is-sheet-compact .tabs,
+  .app.is-sheet-compact .tab-scroll,
+  .app.is-sheet-compact .panel-footer,
+  .app.is-sheet-compact .photo-strip { pointer-events: none; }
+
+  .app.is-sheet-collapsed .stage {
+    height: calc(100dvh - 54px - env(safe-area-inset-bottom));
+    max-height: none;
+  }
+  .app.is-sheet-collapsed .sheet-handle {
+    height: 34px;
+    padding-top: 11px;
+  }
+  .app.is-sheet-collapsed .sheet-peek-label { display: block; }
+  .app.is-sheet-collapsed .sheet-grip { background: rgba(29, 27, 24, 0.28); }
 }
 
 @media (min-width: 600px) and (max-width: 900px) {
