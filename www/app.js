@@ -12,8 +12,9 @@
   var PREF_KEY = 'links.prefs.v1';
   var LEGACY_PREF_KEY = 'jiying.prefs.v1';
   var PARAM_DEFS = [
-    { key: 'focal', label: '焦段', placeholder: '35mm', exif: 'focal', defaultOn: true },
-    { key: 'aperture', label: '光圈', placeholder: 'f/1.8', exif: 'aperture', defaultOn: true },
+    { key: 'focal', label: '焦距 mm', placeholder: '35mm', exif: 'focal', defaultOn: true },
+    { key: 'equiv', label: '35mm 等效焦距', placeholder: '28mm', exif: 'equiv', defaultOn: false },
+    { key: 'aperture', label: '光圈 f/', placeholder: 'f/1.8', exif: 'aperture', defaultOn: true },
     { key: 'shutter', label: '快门', placeholder: '1/250s', exif: 'shutter', defaultOn: true },
     { key: 'iso', label: 'ISO', placeholder: 'ISO 320', exif: 'iso', defaultOn: true },
     { key: 'ev', label: '曝光补偿', placeholder: '+0.3 EV', exif: 'ev', defaultOn: true },
@@ -40,11 +41,98 @@
     journal: '<div class="wm-demo wm-demo-journal"><span class="d-title">Leica Q3</span><span class="d-spec">28mm · f/2 · 1/250s · ISO 320</span></div>'
   };
 
+  var LAYOUT_MARK = {
+    outside: [
+      { id: 'left', label: '左侧标志' },
+      { id: 'right-spec', label: '右标配参' },
+      { id: 'right', label: '右侧标志' },
+      { id: 'axis', label: '中轴对称' },
+      { id: 'row', label: '标志同排' }
+    ],
+    inside: [
+      { id: 'left-corner', label: '左标角标' },
+      { id: 'right-spec', label: '右标配参' },
+      { id: 'right-corner', label: '右标角标' },
+      { id: 'row', label: '标志同排' },
+      { id: 'single', label: '单枚印记' },
+      { id: 'echo', label: '左右呼应' },
+      { id: 'axis', label: '中轴对称' }
+    ]
+  };
+
+  var LAYOUT_TEXT = {
+    outside: [
+      { id: 'classic', label: '跟随水印风格' },
+      { id: 'simple-left', label: '简洁左排' },
+      { id: 'single-center', label: '单列居中' },
+      { id: 'split', label: '对开双栏' },
+      { id: 'exhibit', label: '居中展签' },
+      { id: 'title-sign', label: '标题落款' },
+      { id: 'three-col', label: '三列页脚' }
+    ],
+    inside: [
+      { id: 'simple-left', label: '简洁左排' },
+      { id: 'single-center', label: '单列居中' },
+      { id: 'split', label: '对开双栏' },
+      { id: 'three-col', label: '三列页脚' }
+    ]
+  };
+
+  var TEXTURE_OPTIONS = [
+    { id: 'auto', label: '跟随模板' },
+    { id: 'none', label: '无' },
+    { id: 'paper', label: '拍立得相纸' },
+    { id: 'sand', label: '细砂' },
+    { id: 'weave', label: '织纹' },
+    { id: 'grid', label: '网格' },
+    { id: 'speckle', label: '纸屑' }
+  ];
+
+  var FRAME_STYLE_OPTIONS = [
+    { id: 'auto', label: '跟随模板' },
+    { id: 'none', label: '无框' },
+    { id: 'thin', label: '细框' },
+    { id: 'bar', label: '底栏' },
+    { id: 'all', label: '四周留白' },
+    { id: 'wide', label: '宽底留白' }
+  ];
+
+  var FRAME_STYLE_VALUES = {
+    none: { margin: 0.018, top: 0.018, bottom: 0.055, radius: 0 },
+    thin: { margin: 0.022, top: 0.022, bottom: 0.07, radius: 0.002 },
+    bar: { margin: 0.06, top: 0.06, bottom: 0.262, radius: 0.012 },
+    all: { margin: 0.085, top: 0.085, bottom: 0.085, radius: 0.012 },
+    wide: { margin: 0.05, top: 0.05, bottom: 0.32, radius: 0.01 }
+  };
+
+  var PROTECT_OPTIONS = [
+    { id: 'none', label: '无' },
+    { id: 'shadow', label: '轻阴影' },
+    { id: 'soft', label: '柔和底色' },
+    { id: 'glass', label: '液态玻璃' }
+  ];
+
+  var SLOT_KEYS = ['title', 'specs', 'date', 'mark', 'none'];
+  var SLOT_LABELS = { title: '机型', specs: '拍摄参数', date: '拍摄日期', mark: '标志', none: '不显示' };
+  var SLOT_NAMES = { tl: '左上', bl: '左下', tr: '右侧', br: '右下' };
+  var ATTR_OPTIONS = [
+    { id: 'title', label: '机型 / 主标题' },
+    { id: 'specs', label: '拍摄参数' },
+    { id: 'date', label: '拍摄日期' },
+    { id: 'mark', label: '品牌标志' },
+    { id: 'none', label: '不显示' }
+  ];
+  var SHUTTER_CHIPS = ['1/4000', '1/2000', '1/1000', '1/500', '1/250', '1/125', '1/60', '1/30'];
+
   var state;
   var dom = {};
   var paramEls = {};
   var previewMeta = null;
   var currentTab = 'frame';
+  var activeSlot = 'tl';
+  var undoStack = [];
+  var committedSnap = null;
+  var styleSub = 'font';
   var renderQueued = false;
   var saveTimer = 0;
   var toastTimer = 0;
@@ -58,7 +146,7 @@
   var presetOpenCat = null;
   var PRESET_CAT_EN = { instant: 'INSTANT', film: 'FILM', gallery: 'GALLERY', material: 'MATERIAL', brand: 'BRAND' };
   var CAT_CHEVRON = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6.2l4 4 4-4"/></svg>';
-  var TAB_ORDER = ['frame', 'watermark', 'export', 'saved'];
+  var TAB_ORDER = ['frame', 'layout', 'content', 'style', 'saved'];
 
   /* 自动存档（IndexedDB）相关状态 */
   var DRAFT_DB = 'links-drafts';
@@ -99,7 +187,8 @@
     var frame = {
       preset: p.id, paper: p.paper, margin: p.margin, top: p.top, bottom: p.bottom,
       radius: p.radius, grain: p.grain, typeScale: p.typeScale,
-      accent: p.accent || JY.DEFAULT_ACCENT, deco: cloneDeco(p.deco)
+      accent: p.accent || JY.DEFAULT_ACCENT, deco: cloneDeco(p.deco),
+      outline: 'auto', shape: 'round', blurBg: false, texture: 'auto', textureStrength: 0.7
     };
     if (typeof p.alpha === 'number') frame.alpha = p.alpha;
     if (p.inkDark) frame.inkDark = true;
@@ -115,8 +204,15 @@
       wm: {
         style: 'editorial', align: 'left', size: 1, ink: 'auto',
         titleFont: 'auto', specFont: 'auto',
-        title: '', captionOn: false, caption: '', params: defaultParams()
+        title: '', captionOn: false, caption: '', params: defaultParams(),
+        protect: 'shadow', opacity: 1
       },
+      layout: {
+        zone: 'outside', mark: 'none', markIn: 'none',
+        text: 'classic', textIn: 'simple-left',
+        hWidth: 100, vPos: 100
+      },
+      content: { slots: { tl: 'title', bl: 'specs', tr: 'mark', br: 'none' } },
       dateStamp: { on: false, text: '' },
       exp: { bg: 'cream', format: 'png', longEdge: 3072 }
     };
@@ -159,8 +255,34 @@
       }
     }
 
+    if (prefs.frame && typeof prefs.frame === 'object') {
+      var pf2 = prefs.frame;
+      if (pf2.shape === 'square' || pf2.shape === 'round' || pf2.shape === 'circle') s.frame.shape = pf2.shape;
+      if (pf2.blurBg === true) s.frame.blurBg = true;
+      if (typeof pf2.texture === 'string' && TEXTURE_OPTIONS.some(function (t) { return t.id === pf2.texture; })) s.frame.texture = pf2.texture;
+      if (isNum(pf2.textureStrength)) s.frame.textureStrength = clampNum(pf2.textureStrength, 0, 1);
+      if (typeof pf2.outline === 'string' && FRAME_STYLE_OPTIONS.some(function (t) { return t.id === pf2.outline; })) s.frame.outline = pf2.outline;
+    }
+
     if (prefs.crop && typeof prefs.crop.ratio === 'string' && Object.prototype.hasOwnProperty.call(JY.RATIOS, prefs.crop.ratio)) {
       s.crop.ratio = prefs.crop.ratio;
+    }
+
+    if (prefs.layout && typeof prefs.layout === 'object') {
+      var pl = prefs.layout;
+      if (pl.zone === 'inside' || pl.zone === 'outside') s.layout.zone = pl.zone;
+      if (typeof pl.mark === 'string') s.layout.mark = pl.mark;
+      if (typeof pl.markIn === 'string') s.layout.markIn = pl.markIn;
+      if (typeof pl.text === 'string') s.layout.text = pl.text;
+      if (typeof pl.textIn === 'string') s.layout.textIn = pl.textIn;
+      if (isNum(pl.hWidth)) s.layout.hWidth = clampNum(pl.hWidth, 50, 100);
+      if (isNum(pl.vPos)) s.layout.vPos = clampNum(pl.vPos, 0, 100);
+    }
+
+    if (prefs.content && prefs.content.slots && typeof prefs.content.slots === 'object') {
+      ['tl', 'bl', 'tr', 'br'].forEach(function (k) {
+        if (SLOT_KEYS.indexOf(prefs.content.slots[k]) >= 0) s.content.slots[k] = prefs.content.slots[k];
+      });
     }
 
     if (prefs.wm && typeof prefs.wm === 'object') {
@@ -171,6 +293,8 @@
       if (pw.ink === 'auto' || pw.ink === 'ink' || pw.ink === 'cream' || pw.ink === 'orange') s.wm.ink = pw.ink;
       if (typeof pw.titleFont === 'string' && (pw.titleFont === 'auto' || JY.FONTS[pw.titleFont])) s.wm.titleFont = pw.titleFont;
       if (typeof pw.specFont === 'string' && (pw.specFont === 'auto' || JY.FONTS[pw.specFont])) s.wm.specFont = pw.specFont;
+      if (PROTECT_OPTIONS.some(function (o) { return o.id === pw.protect; })) s.wm.protect = pw.protect;
+      if (isNum(pw.opacity)) s.wm.opacity = clampNum(pw.opacity, 0.3, 1);
     }
 
     if (prefs.exp && typeof prefs.exp === 'object') {
@@ -192,17 +316,27 @@
             top: state.frame.top, bottom: state.frame.bottom, radius: state.frame.radius,
             grain: state.frame.grain, typeScale: state.frame.typeScale,
             accent: state.frame.accent, alpha: state.frame.alpha, inkDark: state.frame.inkDark,
-            deco: state.frame.deco
+            deco: state.frame.deco,
+            outline: state.frame.outline, shape: state.frame.shape, blurBg: state.frame.blurBg,
+            texture: state.frame.texture, textureStrength: state.frame.textureStrength
           },
           crop: { ratio: state.crop.ratio },
           wm: {
             style: state.wm.style, align: state.wm.align, size: state.wm.size, ink: state.wm.ink,
-            titleFont: state.wm.titleFont, specFont: state.wm.specFont
+            titleFont: state.wm.titleFont, specFont: state.wm.specFont,
+            protect: state.wm.protect, opacity: state.wm.opacity
           },
+          layout: {
+            zone: state.layout.zone, mark: state.layout.mark, markIn: state.layout.markIn,
+            text: state.layout.text, textIn: state.layout.textIn,
+            hWidth: state.layout.hWidth, vPos: state.layout.vPos
+          },
+          content: { slots: { tl: state.content.slots.tl, bl: state.content.slots.bl, tr: state.content.slots.tr, br: state.content.slots.br } },
           exp: { bg: state.exp.bg, format: state.exp.format, longEdge: state.exp.longEdge },
           autoSave: autoSaveOn
         };
         window.localStorage.setItem(PREF_KEY, JSON.stringify(data));
+        commitHistory();
       } catch (err) { /* 无痕模式或存储空间不足时忽略 */ }
       scheduleDraftSave();
     }, 220);
@@ -593,6 +727,402 @@
   }
 
   /* ======================================================================
+     布局 / 内容 / 样式：动态界面与同步
+     ====================================================================== */
+
+  function layoutThumbClass(id, kind) {
+    if (kind === 'mark') {
+      if (id === 'left' || id === 'left-corner') return 't-left d-left';
+      if (id === 'right-spec') return 't-left d-right';
+      if (id === 'right' || id === 'right-corner') return 't-right d-right';
+      if (id === 'axis') return 't-center d-center';
+      if (id === 'row') return 't-row d-left';
+      if (id === 'single') return 't-single d-center';
+      if (id === 'echo') return 't-center d-pair';
+      return 't-left';
+    }
+    if (id === 'classic' || id === 'simple-left') return 't-left';
+    if (id === 'single-center') return 't-center';
+    if (id === 'split') return 't-split';
+    if (id === 'exhibit') return 't-exhibit';
+    if (id === 'title-sign') return 't-sign';
+    if (id === 'three-col') return 't-col3';
+    return 't-left';
+  }
+
+  function layoutCardHtml(id, label, kind, pressed) {
+    return '<button class="lyt-card" type="button" data-lyt="' + id + '" data-kind="' + kind + '" aria-pressed="' + (pressed ? 'true' : 'false') + '">' +
+      '<span class="lyt-thumb ' + layoutThumbClass(id, kind) + '" aria-hidden="true">' +
+        '<svg class="lyt-mtn" viewBox="0 0 100 42" preserveAspectRatio="none"><path d="M0 33 L15 24 L27 29 L43 15 L57 26 L71 19 L85 27 L100 18 L100 42 L0 42Z" fill="currentColor" opacity=".22"/></svg>' +
+        '<i class="ly-b b1"></i><i class="ly-b b2"></i><i class="ly-b b3"></i><i class="ly-dot d1"></i><i class="ly-dot d2"></i>' +
+      '</span>' +
+      '<span class="lyt-name">' + label + '</span>' +
+    '</button>';
+  }
+
+  function buildLayoutUI() {
+    dom.markGridOutside.innerHTML = LAYOUT_MARK.outside.map(function (o) { return layoutCardHtml(o.id, o.label, 'mark', false); }).join('');
+    dom.markGridInside.innerHTML = LAYOUT_MARK.inside.map(function (o) { return layoutCardHtml(o.id, o.label, 'mark', false); }).join('');
+    dom.textGridOutside.innerHTML = LAYOUT_TEXT.outside.map(function (o) { return layoutCardHtml(o.id, o.label, 'text', false); }).join('');
+    dom.textGridInside.innerHTML = LAYOUT_TEXT.inside.map(function (o) { return layoutCardHtml(o.id, o.label, 'text', false); }).join('');
+    [dom.markGridOutside, dom.markGridInside, dom.textGridOutside, dom.textGridInside].forEach(function (grid) {
+      if (!grid) return;
+      grid.addEventListener('click', function (e) {
+        var btn = e.target && e.target.closest ? e.target.closest('.lyt-card') : null;
+        if (!btn) return;
+        var pane = btn.closest('.zone-pane');
+        var inside = pane ? pane.getAttribute('data-zone') === 'inside' : dom.zoneInside.hidden === false;
+        var kind = btn.getAttribute('data-kind');
+        var id = btn.getAttribute('data-lyt');
+        if (kind === 'mark') selectLayoutMark(id, inside);
+        else selectLayoutText(id, inside);
+      });
+    });
+  }
+
+  function buildTextureUI() {
+    dom.textureGrid.innerHTML = TEXTURE_OPTIONS.map(function (t) {
+      return '<button class="tex-card" type="button" data-texture="' + t.id + '" aria-pressed="false" title="' + t.label + '">' +
+        '<span class="tex-swatch tex-' + t.id + '" aria-hidden="true"></span>' +
+        '<span class="tex-name">' + t.label + '</span></button>';
+    }).join('');
+    $$('.tex-card', dom.textureGrid).forEach(function (btn) {
+      btn.addEventListener('click', function () { selectTexture(btn.getAttribute('data-texture')); });
+    });
+
+    dom.frameStyleGrid.innerHTML = FRAME_STYLE_OPTIONS.map(function (o) {
+      return '<button class="fs-card" type="button" data-fstyle="' + o.id + '" aria-pressed="false" title="' + o.label + '">' +
+        '<span class="fs-thumb fs-' + o.id + '" aria-hidden="true"><i></i></span>' +
+        '<span class="fs-name">' + o.label + '</span></button>';
+    }).join('');
+    $$('.fs-card', dom.frameStyleGrid).forEach(function (btn) {
+      btn.addEventListener('click', function () { selectFrameStyle(btn.getAttribute('data-fstyle')); });
+    });
+
+    dom.slotOptions.innerHTML = ATTR_OPTIONS.map(function (o) {
+      return '<button class="option-item" type="button" data-slot-val="' + o.id + '"><span class="option-check" aria-hidden="true"></span>' + o.label + '</button>';
+    }).join('');
+    $$('.option-item', dom.slotOptions).forEach(function (btn) {
+      btn.addEventListener('click', function () { selectSlotVal(btn.getAttribute('data-slot-val')); });
+    });
+  }
+
+  function selectLayoutMark(id, inside) {
+    if (inside) state.layout.markIn = id; else state.layout.mark = id;
+    syncLayoutUI();
+    requestRender();
+    scheduleSave();
+  }
+
+  function selectLayoutText(id, inside) {
+    if (inside) state.layout.textIn = id; else state.layout.text = id;
+    syncLayoutUI();
+    requestRender();
+    scheduleSave();
+  }
+
+  function selectZone(zone) {
+    state.layout.zone = zone === 'inside' ? 'inside' : 'outside';
+    syncLayoutUI();
+    requestRender();
+    scheduleSave();
+  }
+
+  function syncLayoutUI() {
+    var lay = state.layout;
+    $$('#zoneSeg button').forEach(function (btn) {
+      var on = btn.getAttribute('data-zone') === lay.zone;
+      btn.classList.toggle('is-active', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    $$('.zone-pane').forEach(function (pane) {
+      var on = pane.getAttribute('data-zone') === lay.zone;
+      pane.hidden = !on;
+      pane.classList.toggle('is-active', on);
+    });
+    if (dom.layoutState) dom.layoutState.textContent = lay.zone === 'inside' ? '照片内' : '照片外';
+
+    function markGrid(grid, cur) {
+      if (!grid) return;
+      $$('.lyt-card', grid).forEach(function (b) {
+        if (b.getAttribute('data-kind') !== 'mark') return;
+        var on = b.getAttribute('data-lyt') === cur;
+        b.classList.toggle('is-active', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    }
+    function textGrid(grid, cur) {
+      if (!grid) return;
+      $$('.lyt-card', grid).forEach(function (b) {
+        if (b.getAttribute('data-kind') !== 'text') return;
+        var on = b.getAttribute('data-lyt') === cur;
+        b.classList.toggle('is-active', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    }
+    markGrid(dom.markGridOutside, lay.mark);
+    markGrid(dom.markGridInside, lay.markIn);
+    textGrid(dom.textGridOutside, lay.text);
+    textGrid(dom.textGridInside, lay.textIn);
+
+    var vp = Math.round(clampNum(lay.vPos, 0, 100));
+    $$('[data-hpos]').forEach(function (btn) {
+      var tgt = btn.getAttribute('data-hpos') === 'top' ? 0 : btn.getAttribute('data-hpos') === 'center' ? 50 : 100;
+      var on = Math.abs(tgt - vp) <= 2;
+      btn.classList.toggle('is-active', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    if (dom.wmVPos) setRange(dom.wmVPos, vp, dom.wmVPosVal, vp + '%');
+    var hw = Math.round(clampNum(lay.hWidth, 50, 100));
+    if (dom.wmHPost) setRange(dom.wmHPost, hw, dom.wmHPostVal, hw >= 100 ? '铺满' : hw + '%');
+    syncContentUI();
+  }
+
+  function selectTexture(id) {
+    if (!TEXTURE_OPTIONS.some(function (t) { return t.id === id; })) return;
+    state.frame.texture = id;
+    syncStyleUI();
+    requestRender();
+    scheduleSave();
+  }
+
+  function selectFrameStyle(id) {
+    if (!FRAME_STYLE_OPTIONS.some(function (t) { return t.id === id; })) return;
+    if (id === 'auto') {
+      if (JY.PRESETS[state.frame.preset]) state.frame = frameFromPreset(state.frame.preset);
+      else state.frame.outline = 'auto';
+    } else {
+      var v = FRAME_STYLE_VALUES[id];
+      if (!v) return;
+      var f = state.frame;
+      f.preset = 'custom';
+      f.outline = id;
+      f.margin = v.margin;
+      f.top = v.top;
+      f.bottom = v.bottom;
+      f.radius = v.radius;
+      f.deco = null;
+      delete f.alpha;
+      f.inkDark = false;
+      f.blurBg = false;
+    }
+    syncFrameUI();
+    syncStyleUI();
+    updateExportInfo();
+    resetView(false);
+    syncZoomUI();
+    requestRender();
+    scheduleSave();
+  }
+
+  function selectShape(sh) {
+    if (['square', 'round', 'circle'].indexOf(sh) < 0) return;
+    state.frame.shape = sh;
+    if (sh === 'square' && state.frame.blurBg) state.frame.blurBg = false;
+    syncStyleUI();
+    updateExportInfo();
+    requestRender();
+    scheduleSave();
+  }
+
+  function selectProtect(pid) {
+    if (!PROTECT_OPTIONS.some(function (o) { return o.id === pid; })) return;
+    state.wm.protect = pid;
+    syncStyleUI();
+    requestRender();
+    scheduleSave();
+  }
+
+  function syncStyleUI() {
+    var f = state.frame, wm = state.wm;
+    $$('#styleSeg button').forEach(function (btn) {
+      var on = btn.getAttribute('data-stab') === styleSub;
+      btn.classList.toggle('is-active', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    $$('.style-sub').forEach(function (pane) {
+      var on = pane.getAttribute('data-stab') === styleSub;
+      pane.hidden = !on;
+      pane.classList.toggle('is-active', on);
+    });
+    if (dom.styleState) dom.styleState.textContent = styleSub === 'font' ? '字体' : styleSub === 'paper' ? '纸纹与色' : '画框比例';
+
+    $$('#protectSeg button').forEach(function (btn) {
+      var on = btn.getAttribute('data-protect') === wm.protect;
+      btn.classList.toggle('is-active', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    if (dom.wmOpacity) {
+      var op = Math.round(wm.opacity * 100);
+      setRange(dom.wmOpacity, op, dom.wmOpacityVal, op + '%');
+    }
+
+    $$('.tex-card', dom.textureGrid).forEach(function (btn) {
+      var on = btn.getAttribute('data-texture') === f.texture;
+      btn.classList.toggle('is-active', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    var texOpt = TEXTURE_OPTIONS.filter(function (t) { return t.id === f.texture; })[0];
+    if (dom.textureName) dom.textureName.textContent = texOpt ? texOpt.label : '跟随模板';
+    if (dom.textureStrength) {
+      var ts = Math.round(f.textureStrength * 100);
+      setRange(dom.textureStrength, ts, dom.textureStrengthVal, ts + '%');
+    }
+
+    $$('.fs-card', dom.frameStyleGrid).forEach(function (btn) {
+      var on = btn.getAttribute('data-fstyle') === f.outline;
+      btn.classList.toggle('is-active', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    var fOpt = FRAME_STYLE_OPTIONS.filter(function (o) { return o.id === f.outline; })[0];
+    if (dom.frameStyleName) dom.frameStyleName.textContent = fOpt && f.outline !== 'auto' ? fOpt.label : '跟随模板';
+
+    $$('#shapeSeg button').forEach(function (btn) {
+      var on = btn.getAttribute('data-shape') === (f.shape || 'round');
+      btn.classList.toggle('is-active', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    if (dom.blurBgBtn) {
+      dom.blurBgBtn.classList.toggle('is-active', !!f.blurBg);
+      dom.blurBgBtn.setAttribute('aria-pressed', f.blurBg ? 'true' : 'false');
+    }
+  }
+
+  function syncContentUI() {
+    var c = state.content.slots;
+    if (dom.slotTlVal) {
+      dom.slotTlVal.textContent = SLOT_LABELS[c.tl] || '不显示';
+      dom.slotBlVal.textContent = SLOT_LABELS[c.bl] || '不显示';
+      dom.slotTrVal.textContent = SLOT_LABELS[c.tr] || '不显示';
+      dom.slotBrVal.textContent = SLOT_LABELS[c.br] || '不显示';
+      var n = ['tl', 'bl', 'tr', 'br'].filter(function (k) { return c[k] && c[k] !== 'none'; }).length;
+      dom.slotState.textContent = n + ' 项';
+      $$('.slot-item', dom.slotMap).forEach(function (btn) {
+        var k = btn.getAttribute('data-slot');
+        btn.classList.toggle('is-empty', !c[k] || c[k] === 'none');
+        btn.classList.toggle('is-active', activeSlot === k && dom.slotSheet && !dom.slotSheet.hidden);
+      });
+    }
+    var wm = state.wm;
+    var parts = [];
+    if (wm.title && String(wm.title).trim()) parts.push(String(wm.title).trim());
+    ['focal', 'equiv', 'aperture', 'shutter', 'iso'].forEach(function (k) {
+      var it = wm.params[k];
+      if (it && it.on && String(it.value || '').trim()) parts.push(String(it.value).trim());
+    });
+    if (dom.metaSummary) {
+      dom.metaSummary.textContent = parts.length ? parts.join(' · ') : '机型 · 焦距 · 光圈 · 快门 · ISO';
+      dom.metaSummary.classList.toggle('is-empty', !parts.length);
+    }
+    if (dom.metaHint) {
+      var needFill = !!state.photo && (parts.length < 2);
+      dom.metaHint.hidden = !needFill;
+    }
+    var sh = wm.params.shutter && wm.params.shutter.value ? String(wm.params.shutter.value).trim() : '';
+    $$('#shutterChips button').forEach(function (btn) {
+      btn.classList.toggle('is-active', btn.getAttribute('data-shutter') === sh);
+    });
+  }
+
+  /* ---------------- 底部弹层（拍摄参数 / 内容槽位 / 导出设置） ---------------- */
+
+  var sheetOpenEl = null;
+
+  function openSheet(el) {
+    if (!el || modalOpen) return;
+    modalOpen = true;
+    lastFocus = document.activeElement;
+    sheetOpenEl = el;
+    el.hidden = false;
+    document.body.classList.add('modal-open');
+    el.querySelectorAll('.sheet-body')[0] && (el.querySelectorAll('.sheet-body')[0].scrollTop = 0);
+  }
+
+  function closeSheet(el) {
+    if (!el) return;
+    el.hidden = true;
+    if (sheetOpenEl === el) {
+      sheetOpenEl = null;
+      modalOpen = false;
+      document.body.classList.remove('modal-open');
+    }
+    if (lastFocus && typeof lastFocus.focus === 'function') {
+      try { lastFocus.focus(); } catch (err) { /* ignore */ }
+    }
+  }
+
+  function openMetaSheet() {
+    if (!dom.metaSheet) return;
+    syncWmUI();
+    openSheet(dom.metaSheet);
+  }
+
+  function openSlotSheet(key) {
+    if (!SLOT_NAMES[key]) return;
+    activeSlot = key;
+    dom.slotSheetTitle.textContent = SLOT_NAMES[key] + '内容';
+    $$('.option-item', dom.slotOptions).forEach(function (b) {
+      var on = b.getAttribute('data-slot-val') === state.content.slots[key];
+      b.classList.toggle('is-active', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    openSheet(dom.slotSheet);
+    syncContentUI();
+  }
+
+  function selectSlotVal(val) {
+    if (SLOT_KEYS.indexOf(val) < 0 || !activeSlot) return;
+    state.content.slots[activeSlot] = val;
+    closeSheet(dom.slotSheet);
+    syncContentUI();
+    requestRender();
+    scheduleSave();
+  }
+
+  /* ---------------- 撤销 ---------------- */
+
+  function syncUndoBtn() {
+    if (dom.undoBtn) dom.undoBtn.disabled = undoStack.length === 0;
+  }
+
+  function resetHistory() {
+    undoStack = [];
+    try { committedSnap = JSON.stringify(snapshotState()); } catch (err) { committedSnap = null; }
+    syncUndoBtn();
+  }
+
+  function commitHistory() {
+    var snap;
+    try { snap = JSON.stringify(snapshotState()); } catch (err) { return; }
+    if (committedSnap === null) { committedSnap = snap; return; }
+    if (snap === committedSnap) return;
+    undoStack.push(committedSnap);
+    if (undoStack.length > 40) undoStack.shift();
+    committedSnap = snap;
+    syncUndoBtn();
+  }
+
+  function undoLast() {
+    if (!undoStack.length) { toast('没有可撤销的操作'); return; }
+    var prev = undoStack.pop();
+    var snap;
+    try { snap = JSON.parse(prev); } catch (err) { return; }
+    applySnapshot(state, snap);
+    committedSnap = prev;
+    syncUndoBtn();
+    syncFrameUI();
+    syncWmUI();
+    syncLayoutUI();
+    syncStyleUI();
+    syncExportUI();
+    syncZoomUI();
+    syncContentUI();
+    requestRender();
+    scheduleDraftSave();
+    toast('已撤销上一步');
+  }
+
+  /* ======================================================================
      状态变更：相框 / 水印 / 导出
      ====================================================================== */
 
@@ -680,6 +1210,7 @@
     setRange(dom.bottomRange, f.bottom * 100, dom.bottomVal, trimNum(f.bottom * 100) + '%');
     setRange(dom.radiusRange, f.radius * 100, dom.radiusVal, trimNum(f.radius * 100) + '%');
     setRange(dom.grainRange, f.grain * 100, dom.grainVal, String(Math.round(f.grain * 100)));
+    if (dom.textureName) syncStyleUI();
   }
 
   function updatePresetIndicator() {
@@ -761,6 +1292,7 @@
       btn.classList.toggle('is-active', active);
       btn.setAttribute('aria-pressed', active ? 'true' : 'false');
     });
+    if (dom.metaSummary) syncContentUI();
   }
 
   function applyStageBg() {
@@ -1035,6 +1567,10 @@
       syncWmUI();
       syncExportUI();
       syncFrameUI();
+      syncLayoutUI();
+      syncStyleUI();
+      syncContentUI();
+      resetHistory();
       updateExifNote(info, count, true);
       requestRender();
       updateDraftNowUI();
@@ -1500,6 +2036,9 @@
     dom.tabScroll.scrollTop = 0;
     dom.tabScroll.scrollLeft = 0;
     if (name === 'saved') renderDraftPanel();
+    if (name === 'layout') syncLayoutUI();
+    if (name === 'style') syncStyleUI();
+    if (name === 'content') syncContentUI();
     if (name === 'frame') requestAnimationFrame(function () { revealActivePreset(false); updateStripFades(); });
   }
 
@@ -1901,16 +2440,25 @@
         preset: state.frame.preset, paper: state.frame.paper, margin: state.frame.margin,
         top: state.frame.top, bottom: state.frame.bottom, radius: state.frame.radius,
         grain: state.frame.grain, typeScale: state.frame.typeScale, accent: state.frame.accent,
-        alpha: state.frame.alpha, inkDark: state.frame.inkDark, deco: cloneDeco(state.frame.deco)
+        alpha: state.frame.alpha, inkDark: state.frame.inkDark, deco: cloneDeco(state.frame.deco),
+        outline: state.frame.outline, shape: state.frame.shape, blurBg: state.frame.blurBg,
+        texture: state.frame.texture, textureStrength: state.frame.textureStrength
       },
       crop: { ratio: state.crop.ratio },
       view: { zoom: state.view.zoom, panX: state.view.panX, panY: state.view.panY },
       wm: {
         style: state.wm.style, align: state.wm.align, size: state.wm.size, ink: state.wm.ink,
         titleFont: state.wm.titleFont, specFont: state.wm.specFont,
+        protect: state.wm.protect, opacity: state.wm.opacity,
         title: state.wm.title || '', captionOn: !!state.wm.captionOn, caption: state.wm.caption || '',
         params: params
       },
+      layout: {
+        zone: state.layout.zone, mark: state.layout.mark, markIn: state.layout.markIn,
+        text: state.layout.text, textIn: state.layout.textIn,
+        hWidth: state.layout.hWidth, vPos: state.layout.vPos
+      },
+      content: { slots: { tl: state.content.slots.tl, bl: state.content.slots.bl, tr: state.content.slots.tr, br: state.content.slots.br } },
       dateStamp: { on: !!state.dateStamp.on, text: state.dateStamp.text || '' },
       exp: { bg: state.exp.bg, format: state.exp.format, longEdge: state.exp.longEdge }
     };
@@ -2251,6 +2799,50 @@
     dom.topExportBtn = $('topExportBtn');
     dom.moreBtn = $('moreBtn');
     dom.moreMenu = $('moreMenu');
+    dom.undoBtn = $('undoBtn');
+    dom.metaHint = $('metaHint');
+    dom.metaRow = $('metaRow');
+    dom.metaSummary = $('metaSummary');
+    dom.slotMap = $('slotMap');
+    dom.slotState = $('slotState');
+    dom.slotTlVal = $('slotTlVal');
+    dom.slotBlVal = $('slotBlVal');
+    dom.slotTrVal = $('slotTrVal');
+    dom.slotBrVal = $('slotBrVal');
+    dom.layoutState = $('layoutState');
+    dom.zoneSeg = $('zoneSeg');
+    dom.markGridOutside = $('markGridOutside');
+    dom.textGridOutside = $('textGridOutside');
+    dom.markGridInside = $('markGridInside');
+    dom.textGridInside = $('textGridInside');
+    dom.wmHPost = $('wmHPost');
+    dom.wmHPostVal = $('wmHPostVal');
+    dom.wmVPos = $('wmVPos');
+    dom.wmVPosVal = $('wmVPosVal');
+    dom.styleSeg = $('styleSeg');
+    dom.styleState = $('styleState');
+    dom.protectSeg = $('protectSeg');
+    dom.wmOpacity = $('wmOpacity');
+    dom.wmOpacityVal = $('wmOpacityVal');
+    dom.textureGrid = $('textureGrid');
+    dom.textureName = $('textureName');
+    dom.textureStrength = $('textureStrength');
+    dom.textureStrengthVal = $('textureStrengthVal');
+    dom.frameStyleGrid = $('frameStyleGrid');
+    dom.frameStyleName = $('frameStyleName');
+    dom.shapeSeg = $('shapeSeg');
+    dom.blurBgBtn = $('blurBgBtn');
+    dom.metaSheet = $('metaSheet');
+    dom.metaDone = $('metaDone');
+    dom.slotSheet = $('slotSheet');
+    dom.slotSheetTitle = $('slotSheetTitle');
+    dom.slotOptions = $('slotOptions');
+    dom.slotDone = $('slotDone');
+    dom.shutterChips = $('shutterChips');
+    dom.dateTodayBtn = $('dateTodayBtn');
+    dom.exportSheet = $('exportSheet');
+    dom.exportSheetGo = $('exportSheetGo');
+    dom.zoneInside = document.querySelector('.zone-pane[data-zone="inside"]');
 
     dom.exportModal = $('exportModal');
     dom.modalPreview = $('modalPreview');
@@ -2293,12 +2885,18 @@
     buildInkRow();
     buildParamList();
     buildExportUI();
+    buildLayoutUI();
+    buildTextureUI();
 
     bindEvents();
 
     syncFrameUI();
     syncWmUI();
     syncExportUI();
+    syncLayoutUI();
+    syncStyleUI();
+    syncContentUI();
+    syncUndoBtn();
     syncZoomUI();
     updateExifNote(null, 0, false);
     renderPhotoStrip();
@@ -2376,6 +2974,7 @@
       finish();
     }
     syncSheetLayout();
+    if (dom.metaHint) dom.metaHint.hidden = true;
     toast('已移除当前照片');
   }
 
@@ -2451,6 +3050,7 @@
         if (action === 'import') dom.fileInput.click();
         else if (action === 'save') saveDraftNow(true);
         else if (action === 'saved') activateTab('saved');
+        else if (action === 'exportSettings') openSheet(dom.exportSheet);
         else if (action === 'reset') { resetView(true); if (state.photo) toast('构图已重置'); }
         else if (action === 'remove') clearCurrentPhoto();
       });
@@ -2554,7 +3154,9 @@
     /* 水印输入 */
     dom.wmTitle.addEventListener('input', function () {
       state.wm.title = dom.wmTitle.value;
+      syncContentUI();
       requestRender();
+      scheduleSave();
     });
 
     dom.captionSwitch.addEventListener('click', function () {
@@ -2579,11 +3181,152 @@
     dom.dateStampText.addEventListener('input', function () {
       state.dateStamp.text = dom.dateStampText.value;
       requestRender();
+      scheduleSave();
     });
 
     $$('button', dom.alignSeg).forEach(function (btn) {
       btn.addEventListener('click', function () { selectAlign(btn.getAttribute('data-align')); });
     });
+
+    /* 撤销 / 参数提示 / 拍摄参数弹层 / 内容槽位 / 导出设置弹层 */
+    if (dom.undoBtn) dom.undoBtn.addEventListener('click', undoLast);
+    if (dom.metaHint) dom.metaHint.addEventListener('click', openMetaSheet);
+    if (dom.metaRow) dom.metaRow.addEventListener('click', openMetaSheet);
+    if (dom.metaDone) dom.metaDone.addEventListener('click', function () { closeSheet(dom.metaSheet); });
+    if (dom.slotDone) dom.slotDone.addEventListener('click', function () { closeSheet(dom.slotSheet); });
+    if (dom.exportSheetGo) dom.exportSheetGo.addEventListener('click', function () { closeSheet(dom.exportSheet); openExport(); });
+
+    [dom.metaSheet, dom.slotSheet, dom.exportSheet].forEach(function (sheet) {
+      if (!sheet) return;
+      sheet.addEventListener('click', function (e) {
+        if (e.target && e.target.closest && e.target.closest('[data-close]')) closeSheet(sheet);
+      });
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && sheetOpenEl) { e.preventDefault(); closeSheet(sheetOpenEl); }
+    });
+
+    if (dom.slotMap) {
+      dom.slotMap.addEventListener('click', function (e) {
+        var btn = e.target && e.target.closest ? e.target.closest('.slot-item') : null;
+        if (btn) openSlotSheet(btn.getAttribute('data-slot'));
+      });
+    }
+
+    if (dom.shutterChips) {
+      dom.shutterChips.addEventListener('click', function (e) {
+        var btn = e.target && e.target.closest ? e.target.closest('[data-shutter]') : null;
+        if (!btn) return;
+        state.wm.params.shutter = { on: true, value: btn.getAttribute('data-shutter') };
+        syncWmUI();
+        requestRender();
+        scheduleSave();
+      });
+    }
+    if (dom.dateTodayBtn) {
+      dom.dateTodayBtn.addEventListener('click', function () {
+        var d = new Date();
+        var pad = function (n) { return ('0' + n).slice(-2); };
+        state.wm.params.date = { on: true, value: d.getFullYear() + '.' + pad(d.getMonth() + 1) + '.' + pad(d.getDate()) };
+        syncWmUI();
+        requestRender();
+        scheduleSave();
+        toast('已填入今天：' + state.wm.params.date.value);
+      });
+    }
+
+    /* 布局：照片外 / 照片内、位置与宽高 */
+    if (dom.zoneSeg) {
+      $$('button', dom.zoneSeg).forEach(function (btn) {
+        btn.addEventListener('click', function () { selectZone(btn.getAttribute('data-zone')); });
+      });
+    }
+    $$('[data-hpos]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var h = btn.getAttribute('data-hpos');
+        state.layout.vPos = h === 'top' ? 0 : h === 'center' ? 50 : 100;
+        syncLayoutUI();
+        requestRender();
+        scheduleSave();
+      });
+    });
+    if (dom.wmVPos) {
+      dom.wmVPos.addEventListener('input', function () {
+        var v = parseFloat(dom.wmVPos.value);
+        if (!isFinite(v)) return;
+        state.layout.vPos = v;
+        syncLayoutUI();
+        requestRender();
+        scheduleSave();
+      });
+    }
+    if (dom.wmHPost) {
+      dom.wmHPost.addEventListener('input', function () {
+        var v = parseFloat(dom.wmHPost.value);
+        if (!isFinite(v)) return;
+        state.layout.hWidth = v;
+        dom.wmHPost.style.setProperty('--p', rangePercent(dom.wmHPost) + '%');
+        dom.wmHPostVal.textContent = v >= 100 ? '铺满' : Math.round(v) + '%';
+        requestRender();
+        scheduleSave();
+      });
+    }
+
+    /* 样式：子标签、保护、不透明度、纹路、形状、模糊背景 */
+    if (dom.styleSeg) {
+      $$('button', dom.styleSeg).forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          styleSub = btn.getAttribute('data-stab');
+          syncStyleUI();
+        });
+      });
+    }
+    if (dom.protectSeg) {
+      dom.protectSeg.addEventListener('click', function (e) {
+        var btn = e.target && e.target.closest ? e.target.closest('[data-protect]') : null;
+        if (btn) selectProtect(btn.getAttribute('data-protect'));
+      });
+    }
+    if (dom.wmOpacity) {
+      dom.wmOpacity.addEventListener('input', function () {
+        var v = parseFloat(dom.wmOpacity.value);
+        if (!isFinite(v)) return;
+        state.wm.opacity = clampNum(v / 100, 0.3, 1);
+        dom.wmOpacity.style.setProperty('--p', rangePercent(dom.wmOpacity) + '%');
+        dom.wmOpacityVal.textContent = Math.round(v) + '%';
+        requestRender();
+        scheduleSave();
+      });
+    }
+    if (dom.textureStrength) {
+      dom.textureStrength.addEventListener('input', function () {
+        var v = parseFloat(dom.textureStrength.value);
+        if (!isFinite(v)) return;
+        state.frame.textureStrength = clampNum(v / 100, 0, 1);
+        dom.textureStrength.style.setProperty('--p', rangePercent(dom.textureStrength) + '%');
+        dom.textureStrengthVal.textContent = Math.round(v) + '%';
+        requestRender();
+        scheduleSave();
+      });
+    }
+    if (dom.shapeSeg) {
+      dom.shapeSeg.addEventListener('click', function (e) {
+        var btn = e.target && e.target.closest ? e.target.closest('[data-shape]') : null;
+        if (btn) selectShape(btn.getAttribute('data-shape'));
+      });
+    }
+    if (dom.blurBgBtn) {
+      dom.blurBgBtn.addEventListener('click', function () {
+        if (state.frame.shape === 'square') state.frame.shape = 'round';
+        state.frame.blurBg = !state.frame.blurBg;
+        if (state.frame.blurBg && state.frame.radius <= 0) state.frame.radius = 0.018;
+        syncStyleUI();
+        syncFrameUI();
+        updateExportInfo();
+        requestRender();
+        scheduleSave();
+      });
+    }
 
     /* 导出 */
     dom.exportBtn.addEventListener('click', openExport);

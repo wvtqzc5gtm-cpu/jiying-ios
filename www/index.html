@@ -67,7 +67,7 @@
 
       <div class="tab-scroll" id="tabScroll">
 
-        <!-- ============ 相框 ============ -->
+        <!-- ============ 模板 ============ -->
         <section class="tab-panel is-active" data-panel="frame" role="tabpanel" aria-labelledby="tabFrame">
           <div class="sec-head">
             <h2>相框模板</h2>
@@ -75,87 +75,90 @@
           </div>
           <div class="preset-cats" id="presetGroups" role="group" aria-label="相框品类"></div>
 
-          <div class="field-group">
-            <div class="field-label">
-              <span>相纸颜色</span>
-              <span class="field-value" id="paperName">米白</span>
-            </div>
-            <div class="swatch-row" id="paperSwatches"></div>
-          </div>
-
-          <div class="field-group">
-            <div class="field-label">
-              <span>画幅比例</span>
-              <span class="field-hint">裁剪照片窗口，不改变相纸风格</span>
-            </div>
-            <div class="ratio-grid" id="ratioChips"></div>
-          </div>
-
-          <div class="field-group sliders">
-            <div class="slider-row">
-              <div class="slider-head"><label for="marginRange">左右边距</label><output id="marginVal" for="marginRange">6.4%</output></div>
-              <input class="range" id="marginRange" type="range" min="3" max="12" step="0.2" value="6.4">
-            </div>
-            <div class="slider-row">
-              <div class="slider-head"><label for="topRange">顶部留白</label><output id="topVal" for="topRange">6.4%</output></div>
-              <input class="range" id="topRange" type="range" min="3" max="12" step="0.2" value="6.4">
-            </div>
-            <div class="slider-row">
-              <div class="slider-head"><label for="bottomRange">底部留白</label><output id="bottomVal" for="bottomRange">25.5%</output></div>
-              <input class="range" id="bottomRange" type="range" min="12" max="36" step="0.2" value="25.5">
-            </div>
-            <div class="slider-row">
-              <div class="slider-head"><label for="radiusRange">卡片圆角</label><output id="radiusVal" for="radiusRange">1.8%</output></div>
-              <input class="range" id="radiusRange" type="range" min="0" max="6" step="0.1" value="1.8">
-            </div>
-            <div class="slider-row">
-              <div class="slider-head"><label for="grainRange">相纸颗粒</label><output id="grainVal" for="grainRange">34</output></div>
-              <input class="range" id="grainRange" type="range" min="0" max="100" step="1" value="34">
-            </div>
-          </div>
-
           <div class="tip-card">
             <span class="tip-dot" aria-hidden="true"></span>
-            <p>选好画幅后，在右侧预览里<strong>拖动照片</strong>就能调整构图；手机上把底部面板<strong>向上拖到顶</strong>可以看更多设置，左右滑动可切换相框 / 水印 / 导出 / 存档。</p>
+            <p>选好相框后，在预览里<strong>拖动照片</strong>调整构图；顶部胶囊可<strong>撤销</strong>；手机上面板<strong>向上拖到顶</strong>看更多设置，底部可切换 模板 / 布局 / 内容 / 样式 / 存档。</p>
           </div>
         </section>
 
-        <!-- ============ 水印 ============ -->
-        <section class="tab-panel" data-panel="watermark" role="tabpanel" aria-labelledby="tabWatermark">
+        <!-- ============ 布局 ============ -->
+        <section class="tab-panel" data-panel="layout" role="tabpanel" aria-labelledby="tabLayout">
           <div class="sec-head">
-            <h2>水印排版</h2>
-            <span class="sec-sub">自动读 EXIF，也能逐项改</span>
+            <h2>布局</h2>
+            <span class="sec-sub" id="layoutState">照片外</span>
           </div>
-          <div class="wm-style-grid" id="wmStyleGrid"></div>
+          <div class="segmented seg-wide" id="zoneSeg" role="group" aria-label="水印位置">
+            <button type="button" data-zone="outside" class="is-active">照片外</button>
+            <button type="button" data-zone="inside">照片内</button>
+          </div>
 
-          <div class="field-group">
-            <label class="input-label" for="wmTitle">机型 / 主标题</label>
-            <input class="text-input" id="wmTitle" type="text" maxlength="42" placeholder="自动识别，如 SONY α7 IV / iPhone 15 Pro" autocomplete="off" autocapitalize="characters" spellcheck="false">
-            <p class="field-note" id="exifNote">导入照片后自动识别相机品牌与机型；没有 EXIF 也可以直接手动填写。</p>
+          <div class="zone-pane is-active" data-zone="outside">
+            <div class="sub-label">标志组合</div>
+            <div class="layout-grid" id="markGridOutside" role="group" aria-label="标志组合（照片外）"></div>
+            <div class="sub-label">文字排版</div>
+            <div class="layout-grid cols-3" id="textGridOutside" role="group" aria-label="文字排版（照片外）"></div>
+          </div>
+
+          <div class="zone-pane" data-zone="inside" hidden>
+            <div class="inside-pos-card">
+              <div class="inside-pos-row">
+                <div class="inside-pos-col">
+                  <button class="chip-btn" type="button" data-hpos="top">顶部</button>
+                  <button class="chip-btn" type="button" data-hpos="center">正中</button>
+                  <button class="chip-btn" type="button" data-hpos="bottom">底部</button>
+                </div>
+                <div class="inside-pos-fields">
+                  <div class="slider-row">
+                    <div class="slider-head"><label for="wmHPost">水平</label><output id="wmHPostVal">铺满</output></div>
+                    <input class="range" id="wmHPost" type="range" min="60" max="100" step="1" value="100">
+                  </div>
+                  <div class="slider-row">
+                    <div class="slider-head"><label for="wmVPos">垂直</label><output id="wmVPosVal">100%</output></div>
+                    <input class="range" id="wmVPos" type="range" min="0" max="100" step="1" value="100">
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="sub-label">标志印记</div>
+            <div class="layout-grid" id="markGridInside" role="group" aria-label="标志印记（照片内）"></div>
+            <div class="sub-label">文字排版</div>
+            <div class="layout-grid cols-3" id="textGridInside" role="group" aria-label="文字排版（照片内）"></div>
+          </div>
+        </section>
+
+        <!-- ============ 内容 ============ -->
+        <section class="tab-panel" data-panel="content" role="tabpanel" aria-labelledby="tabContent">
+          <div class="sec-head">
+            <h2>内容排布</h2>
+            <span class="sec-sub" id="slotState">3 项</span>
+          </div>
+
+          <div class="slot-map" id="slotMap" role="group" aria-label="内容排布">
+            <button class="slot-item slot-tl" type="button" data-slot="tl" aria-label="左上内容"><span class="slot-pos">左上</span><span class="slot-val" id="slotTlVal">机型</span><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5.5 6.5 6.5L9 18.5"/></svg></button>
+            <button class="slot-item slot-bl" type="button" data-slot="bl" aria-label="左下内容"><span class="slot-pos">左下</span><span class="slot-val" id="slotBlVal">拍摄参数</span><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5.5 6.5 6.5L9 18.5"/></svg></button>
+            <button class="slot-item slot-tr" type="button" data-slot="tr" aria-label="右侧内容"><span class="slot-pos">右侧</span><span class="slot-val" id="slotTrVal">标志</span><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5.5 6.5 6.5L9 18.5"/></svg></button>
+            <button class="slot-item slot-br" type="button" data-slot="br" aria-label="右下内容"><span class="slot-pos">右下</span><span class="slot-val" id="slotBrVal">不显示</span><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5.5 6.5 6.5L9 18.5"/></svg></button>
+          </div>
+
+          <button class="row-card row-btn" id="metaRow" type="button">
+            <span class="row-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="6.5" width="17" height="12" rx="3"/><circle cx="12" cy="12.5" r="3.1"/><path d="M8 6.5 9.3 4.6h5.4L16 6.5"/></svg></span>
+            <span class="row-text"><b>拍摄参数</b><span class="row-sub" id="metaSummary">机型 · 焦距 · 光圈 · 快门 · ISO</span></span>
+            <span class="row-edit">编辑<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5.5 6.5 6.5L9 18.5"/></svg></span>
+          </button>
+
+          <div class="row-card">
+            <span class="row-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3.5v3M16 3.5v3"/></svg></span>
+            <span class="row-text"><b>胶片日期印</b><span class="row-sub">印在照片右下角的橙色日期</span></span>
+            <input class="date-chip-input mono-input" id="dateStampText" type="text" maxlength="14" placeholder="26 11 08" autocomple="off" autocomplete="off" spellcheck="false" disabled aria-label="胶片日期章文字">
+            <button class="switch" id="dateStampSwitch" type="button" role="switch" aria-checked="false" aria-label="显示胶片日期章"><span></span></button>
           </div>
 
           <div class="field-group">
             <div class="field-label">
-              <span>机型字体</span>
-              <span class="field-hint">只影响相机 / 主标题</span>
+              <span>水印风格</span>
+              <span class="field-hint">照片外的文字气质</span>
             </div>
-            <div class="font-grid" id="titleFontRow" role="group" aria-label="机型字体"></div>
-          </div>
-
-          <div class="field-group">
-            <div class="field-label">
-              <span>相机参数</span>
-              <span class="field-hint">打开开关即显示，数值可直接修改</span>
-            </div>
-            <div class="param-list" id="paramList"></div>
-          </div>
-
-          <div class="field-group">
-            <div class="field-label">
-              <span>参数字体</span>
-              <span class="field-hint">焦段 / 光圈 / 快门 / ISO 等</span>
-            </div>
-            <div class="font-grid" id="specFontRow" role="group" aria-label="参数字体"></div>
+            <div class="wm-style-grid" id="wmStyleGrid"></div>
           </div>
 
           <div class="field-group">
@@ -167,17 +170,6 @@
               <button class="switch" id="captionSwitch" type="button" role="switch" aria-checked="false" aria-label="显示附加题字"><span></span></button>
             </div>
             <input class="text-input" id="wmCaption" type="text" maxlength="40" placeholder="比如：十一月，海边的风很轻" autocomplete="off" disabled>
-          </div>
-
-          <div class="field-group">
-            <div class="toggle-row">
-              <div>
-                <div class="input-label">胶片日期章</div>
-                <div class="field-note">印在照片右下角的橙色日期</div>
-              </div>
-              <button class="switch" id="dateStampSwitch" type="button" role="switch" aria-checked="false" aria-label="显示胶片日期章"><span></span></button>
-            </div>
-            <input class="text-input mono-input" id="dateStampText" type="text" maxlength="14" placeholder="26 11 08" autocomplete="off" spellcheck="false" disabled>
           </div>
 
           <div class="field-group">
@@ -205,47 +197,123 @@
           </div>
         </section>
 
-        <!-- ============ 导出 ============ -->
-        <section class="tab-panel" data-panel="export" role="tabpanel" aria-labelledby="tabExport">
+        <!-- ============ 样式 ============ -->
+        <section class="tab-panel" data-panel="style" role="tabpanel" aria-labelledby="tabStyle">
           <div class="sec-head">
-            <h2>导出设置</h2>
-            <span class="sec-sub" id="exportDims">—</span>
+            <h2>样式</h2>
+            <span class="sec-sub" id="styleState">字体</span>
+          </div>
+          <div class="segmented seg-wide style-tabs" id="styleSeg" role="group" aria-label="样式分类">
+            <button type="button" data-stab="font" class="is-active">字体</button>
+            <button type="button" data-stab="paper">纸纹与色</button>
+            <button type="button" data-stab="frame">画框比例</button>
           </div>
 
-          <div class="field-group">
-            <div class="field-label">
-              <span>预览底色</span>
-              <span class="field-hint">仅切换舞台预览，不进入成片</span>
+          <div class="style-sub is-active" data-stab="font">
+            <div class="field-group">
+              <div class="field-label">
+                <span>机型字体</span>
+                <span class="field-hint">只影响相机 / 主标题</span>
+              </div>
+              <div class="font-grid" id="titleFontRow" role="group" aria-label="机型字体"></div>
             </div>
-            <div class="bg-grid" id="bgGrid"></div>
-          </div>
-
-          <div class="field-group">
-            <div class="input-label">文件格式</div>
-            <div class="format-grid" id="formatGrid"></div>
-          </div>
-
-          <div class="field-group">
-            <div class="field-label">
-              <span>输出清晰度</span>
-              <span class="field-hint" id="resHint">长边 3072 px</span>
+            <div class="field-group">
+              <div class="field-label">
+                <span>参数字体</span>
+                <span class="field-hint">焦段 / 光圈 / 快门 / ISO 等</span>
+              </div>
+              <div class="font-grid" id="specFontRow" role="group" aria-label="参数字体"></div>
             </div>
-            <div class="res-grid" id="resGrid"></div>
+            <div class="field-group">
+              <div class="field-label">
+                <span>可读性保护</span>
+                <span class="field-hint">照片内文字更清晰</span>
+              </div>
+              <div class="segmented seg-wide" id="protectSeg" role="group" aria-label="可读性保护">
+                <button type="button" data-protect="none">无</button>
+                <button type="button" data-protect="shadow">轻阴影</button>
+                <button type="button" data-protect="soft">柔和底色</button>
+                <button type="button" data-protect="glass">液态玻璃</button>
+              </div>
+            </div>
+            <div class="field-group sliders">
+              <div class="slider-row">
+                <div class="slider-head"><label for="wmOpacity">不透明度</label><output id="wmOpacityVal" for="wmOpacity">100%</output></div>
+                <input class="range" id="wmOpacity" type="range" min="30" max="100" step="1" value="100">
+              </div>
+            </div>
           </div>
 
-          <div class="summary-card" aria-label="导出摘要">
-            <div class="summary-row"><span>成片尺寸</span><b id="sumDims">—</b></div>
-            <div class="summary-row"><span>输出格式</span><b id="sumFormat">PNG · 无损</b></div>
-            <div class="summary-row"><span>成片内容</span><b>仅相框本体</b></div>
+          <div class="style-sub" data-stab="paper" hidden>
+            <div class="field-group">
+              <div class="field-label">
+                <span>纸色</span>
+                <span class="field-value" id="paperName">米白</span>
+              </div>
+              <div class="swatch-row" id="paperSwatches"></div>
+            </div>
+            <div class="field-group">
+              <div class="field-label">
+                <span>纸质纹路</span>
+                <span class="field-value" id="textureName">跟随模板</span>
+              </div>
+              <div class="texture-grid" id="textureGrid" role="group" aria-label="纸质纹路"></div>
+            </div>
+            <div class="field-group sliders">
+              <div class="slider-row">
+                <div class="slider-head"><label for="textureStrength">纹理强度</label><output id="textureStrengthVal" for="textureStrength">70%</output></div>
+                <input class="range" id="textureStrength" type="range" min="0" max="100" step="1" value="70">
+              </div>
+              <div class="slider-row">
+                <div class="slider-head"><label for="grainRange">相纸颗粒</label><output id="grainVal" for="grainRange">34</output></div>
+                <input class="range" id="grainRange" type="range" min="0" max="100" step="1" value="34">
+              </div>
+            </div>
           </div>
 
-          <div class="privacy-card">
-            <span class="privacy-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v5c0 4.4 2.8 8.3 7 10 4.2-1.7 7-5.6 7-10V6l-7-3Z"/><path d="m9 12 2.2 2.2L15.2 10"/></svg>
-            </span>
-            <div>
-              <b>照片只留在你的设备里</b>
-              <p>读取 EXIF、合成相框与导出全部在浏览器本地完成，不联网、不上传、不留存。</p>
+          <div class="style-sub" data-stab="frame" hidden>
+            <div class="field-group">
+              <div class="field-label">
+                <span>照片外框</span>
+                <span class="field-value" id="frameStyleName">跟随模板</span>
+              </div>
+              <div class="frame-style-grid" id="frameStyleGrid" role="group" aria-label="照片外框"></div>
+            </div>
+            <div class="field-group">
+              <div class="field-label">
+                <span>画框比例</span>
+                <span class="field-hint">裁剪照片窗口，不改变相纸风格</span>
+              </div>
+              <div class="ratio-grid" id="ratioChips"></div>
+            </div>
+            <div class="field-group">
+              <div class="input-label">边角与背景</div>
+              <div class="shape-row">
+                <div class="segmented" id="shapeSeg" role="group" aria-label="画框形状">
+                  <button type="button" data-shape="square">直角</button>
+                  <button type="button" data-shape="round" class="is-active">圆角</button>
+                  <button type="button" data-shape="circle">圆形</button>
+                </div>
+                <button class="chip-toggle" id="blurBgBtn" type="button" aria-pressed="false">模糊背景</button>
+              </div>
+            </div>
+            <div class="field-group sliders">
+              <div class="slider-row">
+                <div class="slider-head"><label for="marginRange">左右边距</label><output id="marginVal" for="marginRange">6.4%</output></div>
+                <input class="range" id="marginRange" type="range" min="3" max="12" step="0.2" value="6.4">
+              </div>
+              <div class="slider-row">
+                <div class="slider-head"><label for="topRange">顶部留白</label><output id="topVal" for="topRange">6.4%</output></div>
+                <input class="range" id="topRange" type="range" min="3" max="12" step="0.2" value="6.4">
+              </div>
+              <div class="slider-row">
+                <div class="slider-head"><label for="bottomRange">底部留白</label><output id="bottomVal" for="bottomRange">25.5%</output></div>
+                <input class="range" id="bottomRange" type="range" min="12" max="36" step="0.2" value="25.5">
+              </div>
+              <div class="slider-row">
+                <div class="slider-head"><label for="radiusRange">卡片圆角</label><output id="radiusVal" for="radiusRange">1.8%</output></div>
+                <input class="range" id="radiusRange" type="range" min="0" max="6" step="0.1" value="1.8">
+              </div>
             </div>
           </div>
         </section>
@@ -293,13 +361,17 @@
             <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6.6" height="6.6" rx="1.8"/><rect x="13.4" y="4" width="6.6" height="6.6" rx="1.8"/><rect x="4" y="13.4" width="6.6" height="6.6" rx="1.8"/><rect x="13.4" y="13.4" width="6.6" height="6.6" rx="1.8"/></svg>
             模板
           </button>
-          <button class="tab" type="button" role="tab" aria-selected="false" data-tab="watermark" id="tabWatermark">
-            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4.3-1 9.8-9.8a2.1 2.1 0 0 0-3-3l-9.8 9.8L4 20Z"/><path d="M13.6 7.6l2.8 2.8"/></svg>
-            水印
+          <button class="tab" type="button" role="tab" aria-selected="false" data-tab="layout" id="tabLayout">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="8" height="8" rx="2.2"/><rect x="12" y="12" width="8" height="8" rx="2.2"/></svg>
+            布局
           </button>
-          <button class="tab" type="button" role="tab" aria-selected="false" data-tab="export" id="tabExport">
-            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h8.5M16.5 7H20M4 12h3M10.5 12H20M4 17h9M17.5 17H20"/><circle cx="14.5" cy="7" r="2"/><circle cx="8.5" cy="12" r="2"/><circle cx="15.5" cy="17" r="2"/></svg>
-            导出
+          <button class="tab" type="button" role="tab" aria-selected="false" data-tab="content" id="tabContent">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6.8" height="6.8" rx="2"/><rect x="13.2" y="4" width="6.8" height="6.8" rx="2"/><rect x="4" y="13.2" width="6.8" height="6.8" rx="2"/><rect x="13.2" y="13.2" width="6.8" height="6.8" rx="2"/></svg>
+            内容
+          </button>
+          <button class="tab" type="button" role="tab" aria-selected="false" data-tab="style" id="tabStyle">
+            <span class="tab-aa" aria-hidden="true">Aa</span>
+            样式
           </button>
           <button class="tab" type="button" role="tab" aria-selected="false" data-tab="saved" id="tabSaved">
             <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 4h11A1.5 1.5 0 0 1 19 5.5V20l-7-4.2L5 20V5.5A1.5 1.5 0 0 1 6.5 4Z"/><path d="M9 8.6h6"/></svg>
@@ -337,6 +409,9 @@
           </button>
         </div>
         <div class="top-capsule" role="group" aria-label="照片与导出">
+          <button class="cap-btn" id="undoBtn" type="button" title="撤销上一步" aria-label="撤销上一步" disabled>
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 8.5 4.6 12.4l3.9 3.9"/><path d="M5 12.4h8.6a5 5 0 0 1 0 10h-2"/></svg>
+          </button>
           <button class="cap-btn" id="changeBtn" type="button" title="从相册导入照片" aria-label="从相册导入照片">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5.5" width="15.5" height="14" rx="3"/><circle cx="8.2" cy="10" r="1.3"/><path d="m4.8 16.6 4-3.7 3 2.8 2.4-2.1 3.8 3.4"/><path d="M19 2.8v4.6M16.7 5.1h4.6"/></svg>
           </button>
@@ -356,6 +431,10 @@
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><path d="M16.5 13.5v6M13.5 16.5h6"/></svg>
             <span>存为我的模板</span>
           </button>
+          <button class="menu-item" type="button" role="menuitem" data-menu="exportSettings">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h8.5M16.5 7H20M4 12h3M10.5 12H20M4 17h9M17.5 17H20"/><circle cx="14.5" cy="7" r="2"/><circle cx="8.5" cy="12" r="2"/><circle cx="15.5" cy="17" r="2"/></svg>
+            <span>导出设置</span>
+          </button>
           <div class="menu-sep" role="separator"></div>
           <button class="menu-item" type="button" role="menuitem" data-menu="saved">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 4h11A1.5 1.5 0 0 1 19 5.5V20l-7-4.2L5 20V5.5A1.5 1.5 0 0 1 6.5 4Z"/></svg>
@@ -372,6 +451,11 @@
           </button>
         </div>
       </div>
+
+      <button class="meta-hint" id="metaHint" type="button" hidden>
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4.3-1 9.8-9.8a2.1 2.1 0 0 0-3-3l-9.8 9.8L4 20Z"/><path d="M13.6 7.6l2.8 2.8"/></svg>
+        <span>未读取到参数，点此手填</span>
+      </button>
 
       <div class="stage-center" id="stageCenter">
         <div class="empty-state" id="emptyState">
@@ -471,6 +555,124 @@
       <p class="modal-tip" id="modalTip">所有处理都在本机完成。App 内导出会直接保存到系统相册。</p>
     </div>
   </div>
+
+
+  <!-- 拍摄参数 / 内容编排底部弹层 -->
+  <div class="modal sheet-modal" id="metaSheet" hidden>
+    <div class="modal-backdrop" data-close="1"></div>
+    <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="metaSheetTitle">
+      <header class="sheet-head">
+        <button class="sheet-btn" type="button" data-close="1">取消</button>
+        <b id="metaSheetTitle">拍摄参数</b>
+        <button class="sheet-btn sheet-btn-primary" type="button" id="metaDone">完成</button>
+      </header>
+      <div class="sheet-body">
+        <h3 class="sheet-sec">机身</h3>
+        <div class="form-card">
+          <div class="form-row form-row-col">
+            <label class="form-label" for="wmTitle">机型 / 主标题</label>
+            <input class="form-input" id="wmTitle" type="text" maxlength="42" placeholder="自动识别，如 SONY α7 IV / FUJIFILM X100VI" autocomplete="off" autocapitalize="characters" spellcheck="false">
+            <p class="field-note" id="exifNote">导入照片后自动识别相机品牌与机型；没有 EXIF 也可以直接手动填写。</p>
+          </div>
+        </div>
+        <h3 class="sheet-sec">参数</h3>
+        <div class="form-card">
+          <div class="param-list" id="paramList"></div>
+          <div class="shutter-chips" id="shutterChips" role="group" aria-label="快门速度快捷选项"><button type="button" data-shutter="1/4000">1/4000</button><button type="button" data-shutter="1/2000">1/2000</button><button type="button" data-shutter="1/1000">1/1000</button><button type="button" data-shutter="1/500">1/500</button><button type="button" data-shutter="1/250">1/250</button><button type="button" data-shutter="1/125">1/125</button><button type="button" data-shutter="1/60">1/60</button><button type="button" data-shutter="1/30">1/30</button></div>
+        </div>
+        <h3 class="sheet-sec">时间、胶片与地点</h3>
+        <div class="form-card">
+          <div class="form-row">
+            <span class="form-label">拍摄日期</span>
+            <button class="chip-btn" id="dateTodayBtn" type="button">填入今天</button>
+          </div>
+          <p class="field-note">日期、镜头与曝光补偿同样在「参数」里逐项填写；取消开关即可隐藏某一项。</p>
+        </div>
+        <p class="sheet-tip">参数只保存在本机，并随相框与水印一起导出到成片。</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 内容槽位选择弹层 -->
+  <div class="modal sheet-modal" id="slotSheet" hidden>
+    <div class="modal-backdrop" data-close="1"></div>
+    <div class="sheet-panel sheet-panel-sm" role="dialog" aria-modal="true" aria-labelledby="slotSheetTitle">
+      <header class="sheet-head">
+        <button class="sheet-btn" type="button" data-close="1">取消</button>
+        <b id="slotSheetTitle">左上内容</b>
+        <button class="sheet-btn sheet-btn-primary" type="button" id="slotDone">完成</button>
+      </header>
+      <div class="sheet-body">
+        <div class="option-list" id="slotOptions">
+          <button class="option-item" type="button" data-slot-val="title"><span class="option-check" aria-hidden="true"></span>机型 / 主标题</button>
+          <button class="option-item" type="button" data-slot-val="specs"><span class="option-check" aria-hidden="true"></span>拍摄参数</button>
+          <button class="option-item" type="button" data-slot-val="date"><span class="option-check" aria-hidden="true"></span>拍摄日期</button>
+          <button class="option-item" type="button" data-slot-val="mark"><span class="option-check" aria-hidden="true"></span>品牌标志</button>
+          <button class="option-item" type="button" data-slot-val="none"><span class="option-check" aria-hidden="true"></span>不显示</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 导出设置弹层 -->
+  <div class="modal sheet-modal" id="exportSheet" hidden>
+    <div class="modal-backdrop" data-close="1"></div>
+    <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="exportSheetTitle">
+      <header class="sheet-head">
+        <button class="sheet-btn" type="button" data-close="1">关闭</button>
+        <b id="exportSheetTitle">导出设置</b>
+        <button class="sheet-btn sheet-btn-primary" type="button" id="exportSheetGo">开始冲洗</button>
+      </header>
+      <div class="sheet-body">
+        <div class="sec-head sec-head-inline">
+          <span class="sec-sub" id="exportDims">—</span>
+        </div>
+                  <div class="sec-head">
+                    <h2>导出设置</h2>
+                    <span class="sec-sub" id="exportDims">—</span>
+                  </div>
+
+                  <div class="field-group">
+                    <div class="field-label">
+                      <span>预览底色</span>
+                      <span class="field-hint">仅切换舞台预览，不进入成片</span>
+                    </div>
+                    <div class="bg-grid" id="bgGrid"></div>
+                  </div>
+
+                  <div class="field-group">
+                    <div class="input-label">文件格式</div>
+                    <div class="format-grid" id="formatGrid"></div>
+                  </div>
+
+                  <div class="field-group">
+                    <div class="field-label">
+                      <span>输出清晰度</span>
+                      <span class="field-hint" id="resHint">长边 3072 px</span>
+                    </div>
+                    <div class="res-grid" id="resGrid"></div>
+                  </div>
+
+                  <div class="summary-card" aria-label="导出摘要">
+                    <div class="summary-row"><span>成片尺寸</span><b id="sumDims">—</b></div>
+                    <div class="summary-row"><span>输出格式</span><b id="sumFormat">PNG · 无损</b></div>
+                    <div class="summary-row"><span>成片内容</span><b>仅相框本体</b></div>
+                  </div>
+
+                  <div class="privacy-card">
+                    <span class="privacy-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v5c0 4.4 2.8 8.3 7 10 4.2-1.7 7-5.6 7-10V6l-7-3Z"/><path d="m9 12 2.2 2.2L15.2 10"/></svg>
+                    </span>
+                    <div>
+                      <b>照片只留在你的设备里</b>
+                      <p>读取 EXIF、合成相框与导出全部在浏览器本地完成，不联网、不上传、不留存。</p>
+                    </div>
+                  </div>
+        
+      </div>
+    </div>
+  </div>
+
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 

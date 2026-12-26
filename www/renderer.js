@@ -410,30 +410,50 @@
     return clamp(t, 0.02, 0.2);
   }
 
+  function frameShape(f) {
+    var sh = f && f.shape;
+    return (sh === 'square' || sh === 'circle') ? sh : 'round';
+  }
+
   function getHeightRatio(state) {
-    var A = getApertureAspect(state);
     var f = state.frame;
+    if (frameShape(f) === 'circle') return 1;
+    var A = getApertureAspect(state);
     var m = clamp(f.margin, 0.02, 0.2);
     var t = getTopRatio(f);
     return t + m + f.bottom + (1 - 2 * m) / A;
   }
 
   function getGeometry(state, Wf) {
-    var A = getApertureAspect(state);
     var f = state.frame;
+    var shape = frameShape(f);
+    if (shape === 'circle') {
+      var mc = clamp(f.margin, 0.035, 0.16);
+      var diam = (1 - 2 * mc) * Wf;
+      var inset = (Wf - diam) / 2;
+      return {
+        Wf: Wf, Hf: Wf, A: 1, m: mc, t: mc, b: mc,
+        x: inset, y: inset, aw: diam, ah: diam,
+        bottomTop: inset + diam, bottomH: 0,
+        frameRadius: Wf / 2, photoRadius: diam / 2,
+        circle: true, shape: shape
+      };
+    }
+    var A = getApertureAspect(state);
     var m = f.margin;
     var t = getTopRatio(f);
     var b = f.bottom;
     var aw = (1 - 2 * m) * Wf;
     var ah = aw / A;
     var Hf = (t + m + b) * Wf + ah;
-    var radius = Math.max(0, f.radius) * Wf;
-    var photoRadius = Math.min(radius * 0.75, 0.024 * Wf);
+    var radius = shape === 'square' ? 0 : Math.max(0, f.radius) * Wf;
+    var photoRadius = shape === 'square' ? 0 : Math.min(radius * 0.75, 0.024 * Wf);
     return {
       Wf: Wf, Hf: Hf, A: A, m: m, t: t, b: b,
       x: m * Wf, y: t * Wf, aw: aw, ah: ah,
       bottomTop: t * Wf + ah, bottomH: b * Wf,
-      frameRadius: radius, photoRadius: photoRadius
+      frameRadius: radius, photoRadius: photoRadius,
+      circle: false, shape: shape
     };
   }
 
@@ -775,7 +795,7 @@
 
   function composeSpecs(state, sep, upper) {
     var p = state.wm.params || {};
-    var order = ['focal', 'aperture', 'shutter', 'iso', 'ev', 'lens', 'date'];
+    var order = ['focal', 'equiv', 'aperture', 'shutter', 'iso', 'ev', 'lens', 'date'];
     var parts = [];
     for (var i = 0; i < order.length; i++) {
       var item = p[order[i]];
@@ -803,7 +823,7 @@
     return dark ? mixHex(accent, { r: 255, g: 255, b: 255 }, 0.18) : accent;
   }
 
-  function drawWatermark(ctx, state, g, dark) {
+  function drawWatermarkClassic(ctx, state, g, dark) {
     var wm = state.wm || {};
     var styleId = WM_STYLES[wm.style] ? wm.style : 'editorial';
     var cfg = WM_STYLES[styleId];
@@ -984,6 +1004,285 @@
     ctx.restore();
   }
 
+  /* ---------------- 布局水印（照片外 / 照片内 · 标志组合 · 文字排版） ---------------- */
+
+  function slotHas(state, kind) {
+    var c = state.content && state.content.slots;
+    if (!c) return true;
+    return c.tl === kind || c.bl === kind || c.tr === kind || c.br === kind;
+  }
+
+  function brandWord(state) {
+    var wm = state.wm || {};
+    if (wm.brand && String(wm.brand).trim()) return String(wm.brand).trim().slice(0, 14).toUpperCase();
+    var t = String(wm.title || '').trim();
+    if (!t) return '';
+    var tok = (t.split(/[\s\/|·]+/)[0] || '').replace(/[^0-9A-Za-z\u4e00-\u9fa5]/g, '');
+    return tok.toUpperCase().slice(0, 10);
+  }
+
+  var MARK_OUTSIDE_IDS = ['left', 'right-spec', 'right', 'axis', 'row'];
+  var MARK_INSIDE_IDS = ['left-corner', 'right-spec', 'right-corner', 'row', 'single', 'echo', 'axis'];
+
+  function normalizeMark(lay, inside) {
+    var id = (lay && lay.mark) || 'none';
+    if (id === 'none') return 'none';
+    if (inside) {
+      if (MARK_INSIDE_IDS.indexOf(id) >= 0) return id;
+      if (id === 'left') return 'left-corner';
+      if (id === 'right') return 'right-corner';
+      return 'none';
+    }
+    if (MARK_OUTSIDE_IDS.indexOf(id) >= 0) return id;
+    if (id === 'left-corner') return 'left';
+    if (id === 'right-corner') return 'right';
+    if (id === 'single' || id === 'echo') return 'right';
+    return 'none';
+  }
+
+  function drawBrandMark(ctx, text, x, y, size, color, align) {
+    ctx.save();
+    ctx.font = fontStr(800, size, FONTS.geometric, false);
+    ctx.textAlign = align || 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = color;
+    var ls = Math.round(size * 0.14);
+    try { ctx.letterSpacing = ls + 'px'; } catch (e) { /* ignore */ }
+    ctx.fillText(text, x, y);
+    try { ctx.letterSpacing = '0px'; } catch (e) { /* ignore */ }
+    ctx.restore();
+  }
+
+  function drawWatermarkLayout(ctx, state, g, dark, inside) {
+    var wm = state.wm || {};
+    var lay = state.layout || {};
+    var cfg = WM_STYLES[WM_STYLES[wm.style] ? wm.style : 'editorial'];
+    var Wf = g.Wf;
+    var ts = (state.frame && state.frame.typeScale) || 1;
+    var scale = clamp((wm.size || 1) * ts, 0.45, 2.4);
+    var styleFamily = cfg.family || 'sans';
+    var titleFamily = pickFont(wm.titleFont, cfg.titleFamily || styleFamily);
+    var specFamily = pickFont(wm.specFont, cfg.specFamily || styleFamily);
+    var title = slotHas(state, 'title') ? String(wm.title || '').trim() : '';
+    var specs = slotHas(state, 'specs') ? composeSpecs(state, cfg.sep || ' · ', false) : '';
+    var dateStr = slotHas(state, 'date') ? String((wm.params && wm.params.date && wm.params.date.value) || '') : '';
+    var mark = slotHas(state, 'mark') ? brandWord(state) : '';
+    if (g.circle) inside = true;
+    if (!title && !specs && !mark && !dateStr) return;
+
+    var hWidth = typeof lay.hWidth === 'number' ? clamp(lay.hWidth, 50, 100) : 100;
+    var widthFactor = 0.70 + ((hWidth - 50) / 50) * 0.30;
+    if (inside) scale = Math.min(2.4, scale * (0.84 + 0.16 * ((hWidth - 50) / 50)));
+    var textLayout = inside ? (lay.textIn || 'simple-left') : (lay.text || 'classic');
+    if (inside) {
+      if (['simple-left', 'single-center', 'split', 'three-col'].indexOf(textLayout) < 0) textLayout = 'simple-left';
+    } else if (textLayout === 'classic') {
+      textLayout = 'simple-left';
+    }
+    var markRaw = inside ? (lay.markIn || 'none') : (lay.mark || 'none');
+    var markId = normalizeMark({ mark: markRaw }, inside);
+    if (markId === 'single' && !mark) markId = 'none';
+
+    var protect = wm.protect || 'none';
+    if (protect === 'auto') protect = 'none';
+    var opacity = typeof wm.opacity === 'number' ? clamp(wm.opacity, 0.2, 1) : 1;
+    var ink = inside ? '#ffffff' : resolveInk(state, dark);
+
+    var pad = 0.04 * Wf;
+    var bx, by, bw, bh;
+    if (inside) {
+      bx = g.x + pad; bw = Math.max(10, g.aw - pad * 2);
+      by = g.y + pad; bh = Math.max(10, g.ah - pad * 2);
+    } else {
+      var topPad = Math.max(0.026 * Wf, g.bottomH * 0.2);
+      bx = g.x; bw = g.aw;
+      by = g.bottomTop + topPad;
+      bh = Math.max(0.02 * Wf, g.bottomH - topPad - 0.02 * Wf);
+    }
+
+    var tSize = (textLayout === 'exhibit' ? 0.041 : textLayout === 'title-sign' ? 0.037 : 0.032) * Wf * scale;
+    var sSize = 0.0205 * Wf * scale;
+    var mSize = 0.0185 * Wf * scale;
+    var gap = Math.max(0.3 * tSize, 0.007 * Wf);
+    var singleRow = (textLayout === 'split' || textLayout === 'three-col');
+
+    var mW = 0;
+    if (mark && markId !== 'none') {
+      ctx.save();
+      ctx.font = fontStr(800, mSize, FONTS.geometric, false);
+      try { ctx.letterSpacing = Math.round(mSize * 0.14) + 'px'; } catch (e) { /* ignore */ }
+      mW = ctx.measureText(mark).width;
+      try { ctx.letterSpacing = '0px'; } catch (e) { /* ignore */ }
+      ctx.restore();
+    }
+    var mGap = mW ? Math.max(0.012 * Wf, mSize * 0.5) : 0;
+
+    var markLeft = !!mW && (markId === 'left' || markId === 'left-corner' || markId === 'row');
+    var markRight = !!mW && (markId === 'right' || markId === 'right-corner' || markId === 'right-spec');
+    var markSingle = !!mW && markId === 'single';
+    var markEcho = !!mW && markId === 'echo';
+    var markAxis = !!mW && markId === 'axis';
+
+    var hasTitle = !!title;
+    var hasSub = !!(specs || dateStr);
+    var blockH;
+    if (markSingle) blockH = mSize * 1.1;
+    else if (singleRow) blockH = Math.max(tSize * 1.05, sSize * 1.2);
+    else {
+      blockH = (hasTitle ? tSize * 1.05 : 0) + (hasTitle && hasSub ? gap + sSize * 1.1 : hasSub ? sSize * 1.1 : 0);
+    }
+    if (markAxis) blockH += mSize * 1.25;
+
+    var top;
+    if (inside) {
+      var vp = typeof lay.vPos === 'number' ? clamp(lay.vPos, 0, 100) : 100;
+      top = by + (bh - blockH) * (vp / 100);
+    } else {
+      top = by;
+    }
+    top = Math.max(by - 0.01 * Wf, top);
+
+    var insetX = (markLeft || markEcho) ? mW + mGap : 0;
+    var tx = bx + insetX;
+    var tw = Math.max(20, bw - insetX - (markEcho ? mW + mGap : 0));
+    if (markRight && !markSingle && !singleRow) tw = Math.max(20, tw - mW - mGap);
+    tw = Math.max(20, tw * widthFactor);
+
+    if (protect === 'soft' || protect === 'glass') {
+      var p = Math.max(0.012 * Wf, 0.012 * Wf * scale);
+      var plateH = blockH + p * 1.5;
+      roundRectPath(ctx, bx - p, top - p * 0.75, bw + p * 2, plateH, Math.min(plateH / 2, 0.02 * Wf));
+      if (protect === 'soft') {
+        ctx.fillStyle = inside ? 'rgba(10, 12, 16, 0.42)' : (dark ? 'rgba(255, 255, 255, 0.16)' : 'rgba(28, 24, 18, 0.13)');
+        ctx.fill();
+      } else {
+        ctx.fillStyle = inside ? 'rgba(255, 255, 255, 0.20)' : (dark ? 'rgba(255, 255, 255, 0.14)' : 'rgba(255, 255, 255, 0.40)');
+        ctx.fill();
+        ctx.save();
+        ctx.lineWidth = Math.max(1, 0.0011 * Wf);
+        ctx.strokeStyle = inside ? 'rgba(255, 255, 255, 0.5)' : 'rgba(255, 255, 255, 0.75)';
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    ctx.save();
+    ctx.globalAlpha = opacity;
+    ctx.textBaseline = 'alphabetic';
+
+    var shadowOn = protect === 'shadow' || (inside && protect === 'none');
+    function setShadow(size) {
+      if (shadowOn) {
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+        ctx.shadowBlur = size * 0.36;
+        ctx.shadowOffsetY = size * 0.04;
+      } else if (protect === 'soft' || protect === 'glass') {
+        ctx.shadowColor = inside ? 'rgba(0, 0, 0, 0.32)' : 'rgba(0, 0, 0, 0.14)';
+        ctx.shadowBlur = size * 0.2;
+        ctx.shadowOffsetY = 0;
+      } else {
+        ctx.shadowColor = 'transparent';
+        ctx.shadowBlur = 0;
+        ctx.shadowOffsetY = 0;
+      }
+    }
+
+    var titleBase = top + tSize * 0.82;
+    var subBase = hasTitle ? titleBase + gap + sSize * 0.9 : top + sSize * 0.88;
+    if (markAxis) { titleBase += mSize * 1.25; subBase += mSize * 1.25; }
+
+    function put(text, x, y, maxW, size, weight, family, alpha, align, italic) {
+      if (!text) return 0;
+      var fit = fitText(ctx, text, { size: size, weight: weight, family: family, italic: !!italic, maxWidth: maxW, minRatio: 0.5 });
+      ctx.font = fit.font;
+      ctx.textAlign = align || 'left';
+      setShadow(fit.size);
+      ctx.fillStyle = rgba(ink, alpha == null ? 1 : alpha);
+      ctx.fillText(fit.text, x, y);
+      ctx.shadowColor = 'transparent';
+      ctx.shadowBlur = 0;
+      ctx.shadowOffsetY = 0;
+      return fit.width;
+    }
+
+    if (!markSingle) {
+      if (textLayout === 'single-center') {
+        var cx = tx + tw / 2;
+        put(title, cx, titleBase, tw, tSize, cfg.titleWeight || 800, titleFamily, 1, 'center');
+        if (specs) put(specs, cx, subBase, tw, sSize, cfg.specWeight || 500, specFamily, 0.78, 'center', !!cfg.specItalic);
+        if (dateStr) put(dateStr, cx, subBase + (specs ? sSize * 0.95 : 0), tw, sSize * 0.92, 600, specFamily, 0.72, 'center');
+      } else if (textLayout === 'split') {
+        var sw = put(specs, tx + tw, titleBase, tw * 0.58, sSize, cfg.specWeight || 500, specFamily, 0.78, 'right', !!cfg.specItalic);
+        put(title, tx, titleBase, Math.max(30, tw - (sw || 0) - 0.014 * Wf), tSize, cfg.titleWeight || 800, titleFamily, 1, 'left');
+      } else if (textLayout === 'three-col') {
+        put(title, tx, titleBase, tw * 0.44, tSize * 0.94, cfg.titleWeight || 800, titleFamily, 1, 'left');
+        if (specs && dateStr) {
+          put(specs, tx + tw * 0.7, titleBase, tw * 0.4, sSize, cfg.specWeight || 500, specFamily, 0.76, 'center', !!cfg.specItalic);
+          put(dateStr, tx + tw, titleBase, tw * 0.3, sSize * 0.94, 600, specFamily, 0.72, 'right');
+        } else {
+          put(specs || dateStr, tx + tw, titleBase, tw * 0.56, sSize, cfg.specWeight || 500, specFamily, 0.78, 'right', !!cfg.specItalic);
+        }
+      } else if (textLayout === 'exhibit') {
+        var cxx = tx + tw / 2;
+        put(title, cxx, titleBase, tw, tSize, cfg.titleWeight || 800, titleFamily, 1, 'center');
+        if (specs) put(specs, cxx, subBase, tw, sSize, cfg.specWeight || 500, specFamily, 0.78, 'center', !!cfg.specItalic);
+        if (dateStr) put(dateStr, cxx, subBase + (specs ? sSize * 0.98 : 0), tw, sSize * 0.92, 600, specFamily, 0.72, 'center');
+      } else if (textLayout === 'title-sign') {
+        put(title, tx, titleBase, tw, tSize, cfg.titleWeight || 800, titleFamily, 1, 'left');
+        if (specs) put(specs, tx + tw, subBase, tw, sSize, cfg.specWeight || 500, specFamily, 0.78, 'right', !!cfg.specItalic);
+        if (dateStr && !specs) put(dateStr, tx + tw, subBase, tw, sSize, 600, specFamily, 0.72, 'right');
+      } else {
+        put(title, tx, titleBase, tw, tSize, cfg.titleWeight || 800, titleFamily, 1, 'left');
+        var specAlign = (markId === 'right-spec' && !inside) ? 'right' : 'left';
+        if (markId === 'right-spec' && inside) specAlign = 'right';
+        var specX = specAlign === 'right' ? tx + tw : tx;
+        if (specs) put(specs, specX, subBase, tw, sSize, cfg.specWeight || 500, specFamily, 0.78, specAlign, !!cfg.specItalic);
+        if (dateStr) put(dateStr, specX, subBase + (specs ? sSize * 0.98 : 0), tw, sSize * 0.92, 600, specFamily, 0.72, specAlign);
+      }
+    }
+
+    // 标志印记
+    if (mW && markId !== 'none') {
+      var markBaseline = Math.max(top + mSize * 0.88, markAxis ? top + mSize * 0.86 : titleBase);
+      if (markSingle) {
+        drawBrandMark(ctx, mark, bx + bw / 2, top + blockH / 2, mSize, rgba(ink, 0.96), 'center');
+      } else if (markAxis) {
+        drawBrandMark(ctx, mark, bx + bw / 2, top + mSize * 0.86, mSize, rgba(ink, 0.96), 'center');
+      } else if (markLeft) {
+        drawBrandMark(ctx, mark, bx, markBaseline, mSize, rgba(ink, 0.96), 'left');
+      } else if (markEcho) {
+        drawBrandMark(ctx, mark, bx, markBaseline, mSize, rgba(ink, 0.96), 'left');
+        drawBrandMark(ctx, mark, bx + bw, markBaseline, mSize, rgba(ink, 0.96), 'right');
+      } else if (markRight) {
+        drawBrandMark(ctx, mark, bx + bw, singleRow ? titleBase : top + mSize * 0.88, mSize, rgba(ink, 0.96), 'right');
+      }
+    }
+
+    // 附加题字
+    var caption = String(wm.caption || '').trim();
+    if (wm.captionOn && caption && !markSingle) {
+      var capSize = 0.028 * Wf * clamp(wm.size || 1, 0.5, 2);
+      var capY = Math.min(top + blockH + capSize * 1.55, (inside ? g.y + g.ah : g.Hf) - 0.02 * Wf);
+      var cFit = fitText(ctx, caption, { size: capSize, weight: 500, family: FONTS.serif, italic: true, maxWidth: bw, minRatio: 0.6 });
+      ctx.font = cFit.font;
+      ctx.textAlign = inside ? 'center' : 'left';
+      setShadow(cFit.size);
+      ctx.fillStyle = rgba(ink, 0.72);
+      ctx.fillText(cFit.text, inside ? bx + bw / 2 : bx, capY);
+    }
+    ctx.restore();
+  }
+
+  function drawWatermark(ctx, state, g, dark) {
+    var lay = state.layout || {};
+    var inside = !!g.circle || lay.zone === 'inside';
+    if (!inside && (lay.text || 'classic') === 'classic' && (!lay.mark || lay.mark === 'none')) {
+      drawWatermarkClassic(ctx, state, g, dark);
+      return;
+    }
+    drawWatermarkLayout(ctx, state, g, dark, inside);
+  }
+
   function drawDateStamp(ctx, state, g) {
     var ds = state.dateStamp;
     if (!ds || !ds.on) return;
@@ -1015,6 +1314,72 @@
     ctx.shadowBlur = fit.size * 0.16;
     ctx.fillStyle = 'rgba(255, 190, 120, 0.96)';
     ctx.fillText(fit.text, x, y);
+    ctx.restore();
+  }
+
+  /* ---------------- 画框：新形状 / 模糊背景 / 纸质纹路 ---------------- */
+
+  function drawBlurBackdrop(ctx, state, g) {
+    var img = state.photo && state.photo.img;
+    if (!img) return;
+    var W = g.Wf, H = g.Hf;
+    var sw = 28;
+    var sh = Math.max(8, Math.round(sw * H / W));
+    var c = document.createElement('canvas');
+    c.width = sw; c.height = sh;
+    var x = c.getContext('2d');
+    if (!x) return;
+    var ir = img.width / img.height, cr = sw / sh;
+    var dw = ir > cr ? sh * ir : sw, dh = ir > cr ? sh : sw / ir;
+    x.drawImage(img, (sw - dw) / 2, (sh - dh) / 2, dw, dh);
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(c, 0, 0, W, H);
+    ctx.fillStyle = 'rgba(255,255,255,0.30)';
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+  }
+
+  function drawPaperTexture(ctx, state, g, dark, kind, strength) {
+    if (!kind || kind === 'auto' || kind === 'none' || strength <= 0) return;
+    var W = g.Wf, H = g.Hf;
+    ctx.save();
+    roundRectPath(ctx, 0, 0, W, H, g.frameRadius);
+    ctx.clip();
+    if (kind === 'paper') {
+      var pat = ctx.createPattern(getGrainTile(), 'repeat');
+      if (pat) {
+        ctx.globalAlpha = 0.26 * strength;
+        ctx.fillStyle = pat;
+        ctx.fillRect(0, 0, W, H);
+      }
+    } else if (kind === 'weave') {
+      ctx.globalAlpha = 0.45 + 0.55 * strength;
+      drawWeave(ctx, g);
+    } else if (kind === 'grid') {
+      var step = Math.max(6, 0.021 * W);
+      ctx.strokeStyle = dark ? 'rgba(255,255,255,' + (0.09 * strength) + ')' : 'rgba(30,26,20,' + (0.07 * strength) + ')';
+      ctx.lineWidth = Math.max(0.6, 0.0009 * W);
+      ctx.beginPath();
+      var gx, gy;
+      for (gx = step; gx < W; gx += step) { ctx.moveTo(gx, 0); ctx.lineTo(gx, H); }
+      for (gy = step; gy < H; gy += step) { ctx.moveTo(0, gy); ctx.lineTo(W, gy); }
+      ctx.stroke();
+    } else if (kind === 'sand' || kind === 'speckle') {
+      var rnd = seededRand(kind === 'sand' ? 91 : 173);
+      var n = kind === 'sand' ? 900 : 280;
+      var col = dark ? '255,255,255' : '44,34,22';
+      var base = kind === 'sand' ? 0.11 : 0.16;
+      for (var i = 0; i < n; i++) {
+        var px = rnd() * W, py = rnd() * H;
+        var r = (kind === 'sand' ? 0.35 + rnd() * 0.65 : 0.5 + rnd() * 1.4) * (W / 1000) * (0.7 + strength * 0.6);
+        ctx.fillStyle = 'rgba(' + col + ',' + (base * strength * (0.35 + rnd())) + ')';
+        ctx.beginPath();
+        ctx.arc(px, py, Math.max(0.35, r), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
     ctx.restore();
   }
 
@@ -1171,6 +1536,8 @@
     var translucent = paperAlpha < 0.985;
     var dark = f.inkDark === true || luminance(paper) < 0.42;
 
+    if (f.blurBg && g.shape !== 'square') drawBlurBackdrop(ctx, state, g);
+
     ctx.save();
     roundRectPath(ctx, 0, 0, g.Wf, g.Hf, g.frameRadius);
     ctx.save();
@@ -1216,6 +1583,11 @@
 
     // 相纸颗粒
     drawPaperGrain(ctx, g, f.grain * (translucent ? 0.8 : 1));
+
+    // 纸质纹路（纸纹与色）
+    if (typeof f.textureStrength === 'number') {
+      drawPaperTexture(ctx, state, g, dark, f.texture, clamp(f.textureStrength, 0, 1));
+    }
 
     // 相纸装饰（色带 / 齿孔 / 细线 / 顶部微缩字 / 印章 / 片号）
     drawPaperDecor(ctx, state, g, dark);
