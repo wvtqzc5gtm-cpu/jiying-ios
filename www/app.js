@@ -55,7 +55,9 @@
   var currentExport = null;
   var exportSeq = 0;
   var installPrompt = null;
-  var presetFilter = 'all';
+  var presetOpenCat = null;
+  var PRESET_CAT_EN = { instant: 'INSTANT', film: 'FILM', gallery: 'GALLERY', material: 'MATERIAL', brand: 'BRAND' };
+  var CAT_CHEVRON = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6.2l4 4 4-4"/></svg>';
   var TAB_ORDER = ['frame', 'watermark', 'export', 'saved'];
 
   /* 自动存档（IndexedDB）相关状态 */
@@ -300,42 +302,145 @@
     return attrs;
   }
 
-  function renderPresetCards() {
-    var ids = JY.PRESET_IDS.filter(function (id) {
-      return presetFilter === 'all' || JY.PRESETS[id].group === presetFilter;
+  function presetCardHtml(id) {
+    var p = JY.PRESETS[id];
+    return '<button class="preset-card" type="button" data-preset="' + id + '" aria-pressed="false" title="' + p.name + ' · ' + p.en + '">' +
+      '<span class="p-thumb"' + presetThumbAttrs(p) + ' style="' + presetThumbStyle(p) + '"></span>' +
+      '<span class="preset-name">' + p.name + '</span>' +
+      '<span class="preset-en">' + p.en + '</span>' +
+      '</button>';
+  }
+
+  function presetCatCount(catId) {
+    var n = 0;
+    JY.PRESET_IDS.forEach(function (id) { if (JY.PRESETS[id].group === catId) n++; });
+    return n;
+  }
+
+  function presetCatSub(catId, open) {
+    return presetCatCount(catId) + ' 款 · ' + (open ? '点标题收起' : '左右滑动选择');
+  }
+
+  function updateStripFades() {
+    if (!dom.presetGroups) return;
+    $$('.preset-cat', dom.presetGroups).forEach(function (sec) {
+      if (sec.classList.contains('is-open')) {
+        sec.classList.remove('has-more-left', 'has-more-right');
+        return;
+      }
+      var grid = sec.querySelector('.preset-grid');
+      if (!grid) return;
+      var max = grid.scrollWidth - grid.clientWidth;
+      sec.classList.toggle('has-more-left', grid.scrollLeft > 2);
+      sec.classList.toggle('has-more-right', max > 2 && grid.scrollLeft < max - 2);
     });
-    dom.presetGrid.innerHTML = ids.map(function (id) {
-      var p = JY.PRESETS[id];
-      return '<button class="preset-card" type="button" data-preset="' + id + '" aria-pressed="false" title="' + p.name + ' · ' + p.en + '">' +
-        '<span class="p-thumb"' + presetThumbAttrs(p) + ' style="' + presetThumbStyle(p) + '"></span>' +
-        '<span class="preset-name">' + p.name + '</span>' +
-        '<span class="preset-en">' + p.en + '</span>' +
-        '</button>';
-    }).join('');
-    updatePresetIndicator();
+  }
+
+  function revealActivePreset(smooth) {
+    if (!dom.presetGroups) return;
+    var card = dom.presetGroups.querySelector('.preset-card.is-active');
+    if (!card) return;
+    var grid = card.closest('.preset-grid');
+    var sec = card.closest('.preset-cat');
+    if (!grid || !sec || sec.classList.contains('is-open')) return;
+    if (grid.scrollWidth <= grid.clientWidth + 2) return;
+    var cr = card.getBoundingClientRect();
+    var gr = grid.getBoundingClientRect();
+    if (!cr.width || !gr.width) return;
+    var left = cr.left - gr.left + grid.scrollLeft;
+    var right = left + cr.width;
+    var pad = 12;
+    var viewL = grid.scrollLeft;
+    var viewR = viewL + grid.clientWidth;
+    if (left >= viewL + pad && right <= viewR - pad) return;
+    var target = Math.max(0, Math.min(grid.scrollWidth - grid.clientWidth, left - (grid.clientWidth - cr.width) / 2));
+    if (typeof grid.scrollTo === 'function') grid.scrollTo({ left: target, behavior: smooth ? 'smooth' : 'auto' });
+    else grid.scrollLeft = target;
+  }
+
+  function setCatOpen(catId, open, opts) {
+    opts = opts || {};
+    if (!dom.presetGroups) return;
+    var openedSec = null;
+    $$('.preset-cat', dom.presetGroups).forEach(function (sec) {
+      var id = sec.getAttribute('data-cat');
+      var want = !!open && id === catId;
+      var head = sec.querySelector('.preset-cat-head');
+      var sub = sec.querySelector('[data-sub]');
+      sec.classList.toggle('is-open', want);
+      if (head) head.setAttribute('aria-expanded', want ? 'true' : 'false');
+      if (sub) sub.textContent = presetCatSub(id, want);
+      if (want) openedSec = sec;
+    });
+    presetOpenCat = openedSec ? catId : null;
+    if (openedSec) {
+      // 展开后把品类标题滚到面板可视区顶部附近，避免展开内容被挤出屏
+      var tr = dom.tabScroll.getBoundingClientRect();
+      var sr = openedSec.getBoundingClientRect();
+      if (sr.top < tr.top + 6) dom.tabScroll.scrollTop -= (tr.top + 6 - sr.top);
+    }
+    updateStripFades();
+    if (openedSec) {
+      var act = openedSec.querySelector('.preset-card.is-active');
+      if (act) {
+        var tr2 = dom.tabScroll.getBoundingClientRect();
+        var ar = act.getBoundingClientRect();
+        if (ar.top > tr2.bottom - 24) {
+          dom.tabScroll.scrollTop += Math.min(ar.top - tr2.top - 80, 260);
+        }
+      }
+    } else {
+      revealActivePreset(true);
+    }
   }
 
   function buildPresetGrid() {
-    dom.presetGroups.innerHTML = JY.PRESET_GROUPS.map(function (g) {
-      return '<button class="group-chip' + (g.id === presetFilter ? ' is-active' : '') + '" type="button" data-group="' + g.id + '" aria-pressed="' + (g.id === presetFilter ? 'true' : 'false') + '">' + g.label + '</button>';
+    var groups = JY.PRESET_GROUPS.filter(function (g) { return g.id !== 'all'; });
+    dom.presetGroups.innerHTML = groups.map(function (g) {
+      var ids = JY.PRESET_IDS.filter(function (id) { return JY.PRESETS[id].group === g.id; });
+      return '<section class="preset-cat" data-cat="' + g.id + '">' +
+        '<button class="preset-cat-head" type="button" data-cat="' + g.id + '" aria-expanded="false" aria-controls="catBody-' + g.id + '">' +
+          '<span class="cat-head-text">' +
+            '<span class="cat-title"><b>' + g.label + '</b><i>' + (PRESET_CAT_EN[g.id] || '') + '</i></span>' +
+            '<span class="cat-sub" data-sub>' + ids.length + ' 款 · 左右滑动选择</span>' +
+          '</span>' +
+          '<span class="cat-count" aria-hidden="true">' + ids.length + '</span>' +
+          '<span class="cat-arrow" aria-hidden="true">' + CAT_CHEVRON + '</span>' +
+        '</button>' +
+        '<div class="preset-cat-body" id="catBody-' + g.id + '">' +
+          '<div class="preset-grid" data-grid="' + g.id + '">' + ids.map(presetCardHtml).join('') + '</div>' +
+        '</div>' +
+      '</section>';
     }).join('');
-    $$('.group-chip', dom.presetGroups).forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        presetFilter = btn.getAttribute('data-group');
-        $$('.group-chip', dom.presetGroups).forEach(function (b) {
-          var active = b.getAttribute('data-group') === presetFilter;
-          b.classList.toggle('is-active', active);
-          b.setAttribute('aria-pressed', active ? 'true' : 'false');
-        });
-        renderPresetCards();
-        dom.tabScroll.scrollTop = 0;
-      });
+
+    dom.presetGroups.addEventListener('click', function (e) {
+      var t = e.target;
+      if (!t || !t.closest) return;
+      var card = t.closest('.preset-card');
+      if (card) { selectPreset(card.getAttribute('data-preset')); return; }
+      var head = t.closest('.preset-cat-head');
+      if (head) {
+        var cat = head.getAttribute('data-cat');
+        setCatOpen(cat, presetOpenCat !== cat);
+      }
     });
-    dom.presetGrid.addEventListener('click', function (e) {
-      var card = e.target && e.target.closest ? e.target.closest('.preset-card') : null;
-      if (card) selectPreset(card.getAttribute('data-preset'));
-    });
-    renderPresetCards();
+    dom.presetGroups.addEventListener('scroll', updateStripFades, true);
+    dom.presetGroups.addEventListener('wheel', function (e) {
+      // 桌面端：横向滚轮或 Shift+滚轮 可在折叠条上翻看
+      var t = e.target;
+      if (!t || !t.closest) return;
+      var grid = t.closest('.preset-cat:not(.is-open) .preset-grid');
+      if (!grid) return;
+      var d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : (e.shiftKey ? e.deltaY : 0);
+      if (!d) return;
+      grid.scrollLeft += d;
+      e.preventDefault();
+      updateStripFades();
+    }, { passive: false });
+    window.addEventListener('resize', updateStripFades);
+
+    updatePresetIndicator();
+    requestAnimationFrame(function () { revealActivePreset(false); updateStripFades(); });
   }
 
   function buildFontRow(container, key) {
@@ -546,12 +651,7 @@
   function syncFrameUI() {
     var f = state.frame;
 
-    $$('.preset-card', dom.presetGrid).forEach(function (btn) {
-      var active = btn.getAttribute('data-preset') === f.preset;
-      btn.classList.toggle('is-active', active);
-      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
-    });
-    dom.presetState.textContent = JY.PRESETS[f.preset] ? JY.PRESETS[f.preset].name : '自定义';
+    updatePresetIndicator();
 
     var matched = null;
     JY.PAPER_PRESETS.forEach(function (p) {
@@ -584,12 +684,23 @@
 
   function updatePresetIndicator() {
     var f = state.frame;
-    $$('.preset-card', dom.presetGrid).forEach(function (btn) {
+    if (!dom.presetGroups) return;
+    var activeCat = null;
+    $$('.preset-card', dom.presetGroups).forEach(function (btn) {
       var active = btn.getAttribute('data-preset') === f.preset;
       btn.classList.toggle('is-active', active);
       btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      if (active) {
+        var sec = btn.closest('.preset-cat');
+        if (sec) activeCat = sec.getAttribute('data-cat');
+      }
+    });
+    $$('.preset-cat', dom.presetGroups).forEach(function (sec) {
+      sec.classList.toggle('has-active', !!activeCat && sec.getAttribute('data-cat') === activeCat);
     });
     dom.presetState.textContent = JY.PRESETS[f.preset] ? JY.PRESETS[f.preset].name : '自定义';
+    revealActivePreset(false);
+    updateStripFades();
   }
 
   function syncParamRow(key) {
@@ -1386,6 +1497,7 @@
     dom.tabScroll.scrollTop = 0;
     dom.tabScroll.scrollLeft = 0;
     if (name === 'saved') renderDraftPanel();
+    if (name === 'frame') requestAnimationFrame(function () { revealActivePreset(false); updateStripFades(); });
   }
 
   /* ---------------- 标签页左右滑动切换 ---------------- */
@@ -1400,7 +1512,7 @@
     if (modalOpen) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     var t = e.target;
-    if (t && t.closest && t.closest('input, textarea, select, .range, .switch')) return;
+    if (t && t.closest && t.closest('input, textarea, select, .range, .switch, .preset-cat:not(.is-open) .preset-grid')) return;
     if (tabSwipe) return;
     tabSwipe = {
       id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0,
@@ -2090,7 +2202,6 @@
     dom.tabScroll = $('tabScroll');
 
     dom.presetGroups = $('presetGroups');
-    dom.presetGrid = $('presetGrid');
     dom.presetState = $('presetState');
     dom.paperSwatches = $('paperSwatches');
     dom.paperName = $('paperName');
