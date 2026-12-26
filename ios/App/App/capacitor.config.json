@@ -1,0 +1,21 @@
+{
+	"appId": "com.jiying.instantphoto",
+	"appName": "即影",
+	"webDir": "www",
+	"backgroundColor": "#f4efe5",
+	"server": {
+		"iosScheme": "capacitor"
+	},
+	"ios": {
+		"backgroundColor": "#f4efe5",
+		"contentInset": "never",
+		"scrollEnabled": false,
+		"allowsLinkPreview": false,
+		"zoomEnabled": false,
+		"limitsNavigationsToAppBoundDomains": false
+	},
+	"packageClassList": [
+		"FilesystemPlugin",
+		"SharePlugin"
+	]
+}

@@ -1,0 +1,23 @@
+{
+  "name": "jiying-ios",
+  "version": "1.0.0",
+  "private": true,
+  "description": "即影 · 拍立得工坊 iOS 壳工程（Capacitor）",
+  "scripts": {
+    "sync:web": "node scripts/sync-web.mjs",
+    "sync": "node scripts/sync-web.mjs && cap sync ios",
+    "open": "cap open ios",
+    "build:bridge": "node scripts/build-native-bridge.mjs",
+    "prepare:ios": "npm run build:bridge && npm run sync"
+  },
+  "dependencies": {
+    "@capacitor/core": "^8.7.2",
+    "@capacitor/filesystem": "^8.1.7",
+    "@capacitor/ios": "^8.7.2",
+    "@capacitor/share": "^8.0.4"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.7.2",
+    "esbuild": "^0.28.2"
+  }
+}
