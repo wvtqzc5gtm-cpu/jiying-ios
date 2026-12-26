@@ -1,7 +1,7 @@
 /*!
  * 即影 · 离线缓存 Service Worker
  */
-const CACHE = 'jiying-v1.0.2';
+const CACHE = 'jiying-v1.0.3';
 const CORE = [
   './',
   './index.html',
