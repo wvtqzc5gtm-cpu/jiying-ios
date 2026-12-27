@@ -143,6 +143,7 @@
   var undoStack = [];
   var committedSnap = null;
   var styleSub = 'font';
+  var fontSplitOpen = false;
   var renderQueued = false;
   var saveTimer = 0;
   var prefsSavedAt = 0;            // 偏好最近一次落盘时间，用于避免旧草稿快照覆盖更新的偏好
@@ -274,13 +275,13 @@
       else { s.frame = frameFromPreset('classic'); s.frame.preset = 'custom'; }
 
       if (isHexColor(pf.paper)) s.frame.paper = pf.paper.toLowerCase();
-      if (isNum(pf.margin)) s.frame.margin = clampNum(pf.margin, 0.02, 0.2);
-      if (isNum(pf.top)) s.frame.top = clampNum(pf.top, 0.02, 0.2);
-      else if (isNum(pf.margin)) s.frame.top = clampNum(pf.margin, 0.02, 0.2);
+      if (isNum(pf.margin)) s.frame.margin = clampNum(pf.margin, 0, 0.2);
+      if (isNum(pf.top)) s.frame.top = clampNum(pf.top, 0, 0.2);
+      else if (isNum(pf.margin)) s.frame.top = clampNum(pf.margin, 0, 0.2);
       if (isNum(pf.bottom)) s.frame.bottom = clampNum(pf.bottom, 0.02, 0.4);
       if (isNum(pf.radius)) s.frame.radius = clampNum(pf.radius, 0, 0.08);
       if (isNum(pf.grain)) s.frame.grain = clampNum(pf.grain, 0, 1);
-      if (isNum(pf.typeScale)) s.frame.typeScale = clampNum(pf.typeScale, 0.6, 1.2);
+      if (isNum(pf.typeScale)) s.frame.typeScale = clampNum(pf.typeScale, 0.6, 1.4);
       if (isHexColor(pf.accent)) s.frame.accent = pf.accent.toLowerCase();
       if (isNum(pf.alpha)) s.frame.alpha = clampNum(pf.alpha, 0.15, 1);
       if (pf.inkDark === true) s.frame.inkDark = true;
@@ -661,6 +662,7 @@
   }
 
   function buildFontRow(container, key) {
+    if (!container) return;
     container.innerHTML = JY.FONT_OPTIONS.map(function (f) {
       var style = f.id === 'auto' ? '' : " style='font-family:" + JY.FONTS[f.id] + "'";
       return '<button class="font-chip" type="button" data-font="' + f.id + '" aria-pressed="false"' + style + '>' +
@@ -668,7 +670,14 @@
     }).join('');
     $$('.font-chip', container).forEach(function (btn) {
       btn.addEventListener('click', function () {
-        state.wm[key] = btn.getAttribute('data-font');
+        var id = btn.getAttribute('data-font');
+        if (key === 'font') {
+          // 统一字体：同时作用于机型与参数
+          state.wm.titleFont = id;
+          state.wm.specFont = id;
+        } else {
+          state.wm[key] = id;
+        }
         syncWmUI();
         requestRender();
         scheduleSave();
@@ -1391,8 +1400,8 @@
     }
     var presetName = JY.PRESETS[f.preset] ? JY.PRESETS[f.preset].name : '自定义';
     if (dom.presetState) dom.presetState.textContent = presetName;
-    if (dom.topPresetName) dom.topPresetName.textContent = presetName;
-    if (dom.topPresetDot) dom.topPresetDot.hidden = f.preset !== 'custom';
+    if (dom.topPresetName) dom.topPresetName.textContent = state.photo ? presetName : 'LINKS';
+    if (dom.topPresetDot) dom.topPresetDot.hidden = !state.photo || f.preset !== 'custom';
   }
 
   function syncParamRow(key) {
@@ -1433,17 +1442,30 @@
     setRange(dom.wmSize, wm.size * 100, dom.wmSizeVal, Math.round(wm.size * 100) + '%');
 
     var titleFont = wm.titleFont || 'auto';
+    var specFont = wm.specFont || 'auto';
+    var sameFont = titleFont === specFont;
+    $$('.font-chip', dom.fontRow).forEach(function (btn) {
+      var active = sameFont && btn.getAttribute('data-font') === titleFont;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
     $$('.font-chip', dom.titleFontRow).forEach(function (btn) {
       var active = btn.getAttribute('data-font') === titleFont;
       btn.classList.toggle('is-active', active);
       btn.setAttribute('aria-pressed', active ? 'true' : 'false');
     });
-    var specFont = wm.specFont || 'auto';
     $$('.font-chip', dom.specFontRow).forEach(function (btn) {
       var active = btn.getAttribute('data-font') === specFont;
       btn.classList.toggle('is-active', active);
       btn.setAttribute('aria-pressed', active ? 'true' : 'false');
     });
+    if (dom.fontSplit) dom.fontSplit.hidden = !fontSplitOpen;
+    if (dom.fontSplitToggle) {
+      dom.fontSplitToggle.setAttribute('aria-expanded', fontSplitOpen ? 'true' : 'false');
+      dom.fontSplitToggle.classList.toggle('is-open', fontSplitOpen);
+      dom.fontSplitToggle.classList.toggle('is-split', !sameFont);
+      dom.fontSplitToggle.textContent = fontSplitOpen ? '收起分别设置' : (sameFont ? '分别设置机型与参数字体' : '机型与参数已分别设置 · 展开');
+    }
     if (dom.metaSummary) syncContentUI();
   }
 
@@ -1604,7 +1626,9 @@
     dom.zoomBar.hidden = false;
     dom.stageHint.hidden = false;
     dom.changeBtn.hidden = false;
+    dom.app.classList.add('has-photo');
     renderPhotoStrip();
+    updatePresetIndicator();
   }
 
   function setLoading(on) {
@@ -1731,7 +1755,7 @@
       updateDraftNowUI();
       if (currentTab === 'saved') renderDraftPanel();
 
-      if (firstLoad && !opts.keepTab) activateTab('frame');
+      if (firstLoad && !opts.keepTab) activateTab('frame', { keepClosed: true });
 
       if (!opts.silent) {
         if (count > 0) toast('照片已就位，已读取 ' + count + ' 项拍摄参数');
@@ -1785,7 +1809,7 @@
     var availH = rect.height - 8;
     if (availW < 40 || availH < 40) return;
 
-    var hr = JY.getHeightRatio(state);
+    var hr = JY.getSceneRatio ? JY.getSceneRatio(state) : JY.getHeightRatio(state);
     dom.app.classList.toggle('is-portrait', hr >= 1.22);
     var wcss = Math.min(availW, availH / hr);
     var hcss = wcss * hr;
@@ -1806,8 +1830,13 @@
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, wpx, hpx);
     try {
-      JY.drawFrame(ctx, state, wpx);
-      previewMeta = { wcss: wcss, hcss: hcss, wpx: wpx, hpx: hpx };
+      var blurOn = JY.blurActive && JY.blurActive(state);
+      if (JY.drawScene) JY.drawScene(ctx, state, wpx);
+      else JY.drawFrame(ctx, state, wpx);
+      previewMeta = {
+        wcss: wcss, hcss: hcss, wpx: wpx, hpx: hpx,
+        wf: blurOn ? wpx / (1 + (JY.BLUR_PAD || 0) * 2) : wpx
+      };
     } catch (err) {
       if (window.console && console.warn) console.warn('[LINKS] 预览绘制失败：', err);
     }
@@ -1844,7 +1873,7 @@
   function onCanvasPointerMove(e) {
     if (!dragState || e.pointerId !== dragState.id || !previewMeta) return;
     e.preventDefault();
-    var g = JY.getGeometry(state, previewMeta.wcss);
+    var g = JY.getGeometry(state, previewMeta.wf || previewMeta.wcss);
     var p = state.photo;
     var base = Math.max(g.aw / p.width, g.ah / p.height);
     var dw = p.width * base * state.view.zoom;
@@ -2195,6 +2224,9 @@
     if (name === 'style') syncStyleUI();
     if (name === 'content') syncContentUI();
     if (name === 'frame') requestAnimationFrame(function () { renderPresetPanel(); });
+    if (isSheetLayout() && sheetMode === 'closed' && !(opts && opts.keepClosed)) {
+      setSheetMode('split', true);
+    }
   }
 
   /* ---------------- 标签页左右滑动切换 ---------------- */
@@ -2312,9 +2344,8 @@
      ====================================================================== */
 
   var SHEET_MQ = '(max-width: 900px) and (min-height: 541px)';
-  var SHEET_PEEK = 54;
   var sheetDrag = null;
-  var sheetMode = 'split'; // 'split' 默认 | 'full' 面板到顶 | 'peek' 只看预览
+  var sheetMode = 'closed'; // 'closed' 只看预览与底部菜单 | 'split' 默认展开 | 'full' 面板到顶
   var sheetAnimatingTimer = 0;
   var safeProbe = null;
 
@@ -2335,26 +2366,24 @@
 
   function sheetBounds() {
     var H = dom.app.clientHeight || window.innerHeight || 0;
-    var peek = SHEET_PEEK + safeInset('bottom');
     var full = Math.max(46, 50 + safeInset('top')); // 面板到顶时预览只剩一条顶部栏
     var base = H * (dom.app.classList.contains('is-portrait') ? 0.55 : 0.48);
-    base = Math.min(540, Math.max(326, base));
-    var max = Math.max(base + 40, H - peek);
-    base = Math.min(base, max - 60);
-    return { H: H, peek: peek, base: base, max: max, full: full };
+    base = Math.min(540, Math.max(308, base));
+    base = Math.min(base, Math.max(220, H - 170));
+    var max = H; // 收起：预览铺满整屏，底部只留悬浮菜单栏
+    return { H: H, max: max, base: base, full: full };
   }
 
   function sheetFade(stageH, b) {
     var visible = b.H - stageH;
-    var full = b.peek + 150;
-    if (full <= b.peek) return 1;
-    var f = (visible - b.peek) / (full - b.peek);
-    return Math.max(0, Math.min(1, f));
+    var start = 46, span = 140;
+    var f = (visible - start) / span;
+    return Math.max(0.35, Math.min(1, f));
   }
 
   function setSheetMode(mode, animate) {
     if (!isSheetLayout()) return;
-    if (mode !== 'full' && mode !== 'peek') mode = 'split';
+    if (mode !== 'full' && mode !== 'closed') mode = 'split';
     sheetMode = mode;
     clearTimeout(sheetAnimatingTimer);
     dom.app.classList.remove('is-sheet-dragging', 'is-sheet-compact');
@@ -2367,13 +2396,12 @@
     dom.stage.style.height = '';
     dom.panel.style.removeProperty('--sheet-fade');
     dom.panel.style.marginTop = '';
-    dom.app.classList.toggle('is-sheet-peek', sheetMode === 'peek');
+    dom.app.classList.toggle('is-sheet-closed', sheetMode === 'closed');
     dom.app.classList.toggle('is-sheet-full', sheetMode === 'full');
-    if (sheetMode === 'peek') dom.panel.style.setProperty('--sheet-fade', '0');
     if (dom.sheetHandle) {
-      dom.sheetHandle.setAttribute('aria-valuenow', sheetMode === 'peek' ? '100' : sheetMode === 'full' ? '55' : '0');
+      dom.sheetHandle.setAttribute('aria-valuenow', sheetMode === 'closed' ? '100' : sheetMode === 'full' ? '55' : '0');
       var hint = dom.sheetHandle.querySelector('.sheet-peek-label');
-      if (hint) hint.textContent = sheetMode === 'full' ? '' : sheetMode === 'peek' ? '上滑展开编辑' : '上滑看更多设置';
+      if (hint) hint.textContent = sheetMode === 'split' ? '下滑收起 · 上滑到顶' : '';
     }
   }
 
@@ -2381,21 +2409,20 @@
     if (!isSheetLayout()) {
       sheetDrag = null;
       sheetMode = 'split';
-      dom.app.classList.remove('is-sheet-peek', 'is-sheet-full', 'is-sheet-dragging', 'is-sheet-animating', 'is-sheet-compact');
+      dom.app.classList.remove('is-sheet-closed', 'is-sheet-full', 'is-sheet-dragging', 'is-sheet-animating', 'is-sheet-compact');
       dom.stage.style.height = '';
       dom.panel.style.removeProperty('--sheet-fade');
       dom.panel.style.marginTop = '';
       if (dom.sheetHandle) dom.sheetHandle.setAttribute('aria-valuenow', '0');
       return;
     }
-    if (sheetMode !== 'split') {
-      dom.app.classList.toggle('is-sheet-peek', sheetMode === 'peek');
-      dom.app.classList.toggle('is-sheet-full', sheetMode === 'full');
-    }
+    dom.app.classList.toggle('is-sheet-closed', sheetMode === 'closed');
+    dom.app.classList.toggle('is-sheet-full', sheetMode === 'full');
   }
 
   function startSheetPointer(e, source) {
     if (!isSheetLayout() || modalOpen) return false;
+    if (sheetMode === 'closed' && source === 'tabs') return false;
     if (e.pointerType === 'mouse' && e.button !== 0) return false;
     sheetDrag = {
       id: e.pointerId, source: source,
@@ -2414,6 +2441,7 @@
   }
 
   function onSheetTabsDown(e) {
+    if (sheetMode === 'closed') return;
     if (e.target && e.target.closest && e.target.closest('input, textarea, select')) return;
     startSheetPointer(e, 'tabs');
   }
@@ -2428,7 +2456,7 @@
       if (d.source === 'tabs' && Math.abs(dx) > Math.abs(dy) * 1.2) { sheetDrag = null; return; }
       d.dragging = true;
       dom.app.classList.add('is-sheet-dragging');
-      dom.app.classList.remove('is-sheet-full', 'is-sheet-peek');
+      dom.app.classList.remove('is-sheet-full', 'is-sheet-closed');
       if (d.source === 'tabs') {
         try { dom.tabs.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
       }
@@ -2452,7 +2480,7 @@
     dom.app.classList.remove('is-sheet-dragging');
     if (!d.dragging) {
       if (d.source === 'handle' && e && e.type === 'pointerup') {
-        setSheetMode(sheetMode === 'split' ? 'peek' : 'split', true);
+        setSheetMode(sheetMode === 'split' || sheetMode === 'full' ? 'closed' : 'split', true);
       }
       return;
     }
@@ -2463,9 +2491,9 @@
     }
     var b = d.bounds;
     var h = d.lastH === null ? d.startH : d.lastH;
-    var peekLine = b.base + (b.max - b.base) * 0.45;
-    var fullLine = b.base - (b.base - b.full) * 0.32;
-    if (h >= peekLine) setSheetMode('peek', true);
+    var closeLine = b.base + (b.max - b.base) * 0.42;
+    var fullLine = b.base - (b.base - b.full) * 0.34;
+    if (h >= closeLine) setSheetMode('closed', true);
     else if (h <= fullLine) setSheetMode('full', true);
     else setSheetMode('split', true);
   }
@@ -2929,6 +2957,9 @@
 
     dom.wmStyleGrid = $('wmStyleGrid');
     dom.wmTitle = $('wmTitle');
+    dom.fontRow = $('fontRow');
+    dom.fontSplit = $('fontSplit');
+    dom.fontSplitToggle = $('fontSplitToggle');
     dom.titleFontRow = $('titleFontRow');
     dom.specFontRow = $('specFontRow');
     dom.exifNote = $('exifNote');
@@ -3042,6 +3073,7 @@
     buildPaperSwatches();
     buildRatioChips();
     buildWmStyleGrid();
+    buildFontRow(dom.fontRow, 'font');
     buildFontRow(dom.titleFontRow, 'titleFont');
     buildFontRow(dom.specFontRow, 'specFont');
     buildInkRow();
@@ -3065,6 +3097,7 @@
     dom.photoStrip.hidden = true;
     dom.tabScroll.scrollTop = 0;
 
+    syncSheetLayout();
     initDrafts();
     registerServiceWorker();
   }
@@ -3124,7 +3157,8 @@
     dom.photoStrip.hidden = true;
     dom.exportBtn.classList.add('is-idle');
     dom.exportBtn.title = '先选择一张照片';
-    dom.app.classList.remove('is-portrait');
+    dom.app.classList.remove('is-portrait', 'has-photo');
+    updatePresetIndicator();
     if (dom.fileInput) { try { dom.fileInput.value = ''; } catch (err) { /* ignore */ } }
     var finish = function () {
       updateDraftNowUI();
@@ -3135,7 +3169,8 @@
     } else {
       finish();
     }
-    syncSheetLayout();
+    if (isSheetLayout()) setSheetMode('closed', true);
+    else syncSheetLayout();
     if (dom.metaHint) dom.metaHint.hidden = true;
     toast('已移除当前照片');
   }
@@ -3175,8 +3210,8 @@
     if (dom.sheetHandle) {
       dom.sheetHandle.addEventListener('pointerdown', onSheetHandleDown);
       dom.sheetHandle.addEventListener('keydown', function (e) {
-        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSheetMode(sheetMode === 'split' ? 'peek' : 'split', true); }
-        else if (e.key === 'ArrowDown') { e.preventDefault(); setSheetMode('peek', true); }
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSheetMode(sheetMode === 'split' ? 'closed' : 'split', true); }
+        else if (e.key === 'ArrowDown') { e.preventDefault(); setSheetMode('closed', true); }
         else if (e.key === 'ArrowUp') { e.preventDefault(); setSheetMode('full', true); }
       });
     }
@@ -3240,7 +3275,14 @@
 
     /* 标签页：点击 / 键盘方向键 / 内容区左右滑动 */
     $$('.tab', dom.tabs).forEach(function (btn) {
-      btn.addEventListener('click', function () { activateTab(btn.getAttribute('data-tab')); });
+      btn.addEventListener('click', function () {
+        var name = btn.getAttribute('data-tab');
+        if (isSheetLayout() && sheetMode !== 'closed' && name === currentTab) {
+          setSheetMode('closed', true);
+          return;
+        }
+        activateTab(name);
+      });
     });
     dom.tabs.addEventListener('keydown', function (e) {
       if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
@@ -3449,6 +3491,12 @@
     }
 
     /* 样式：子标签、保护、不透明度、纹路、形状、模糊背景 */
+    if (dom.fontSplitToggle) {
+      dom.fontSplitToggle.addEventListener('click', function () {
+        fontSplitOpen = !fontSplitOpen;
+        syncWmUI();
+      });
+    }
     if (dom.styleSeg) {
       $$('button', dom.styleSeg).forEach(function (btn) {
         btn.addEventListener('click', function () {

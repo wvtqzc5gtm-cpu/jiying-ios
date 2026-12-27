@@ -61,9 +61,9 @@
 
   var PRESET_IDS = [
     // 照片外 · 通用相框
-    'bense', 'whitebar', 'liubai', 'sumiao', 'yemu', 'zhanqian', 'lvji', 'yinyan', 'yubai', 'camlabel', 'instant', 'realinstant',
+    'bense', 'bottombar', 'whitebar', 'liubai', 'sumiao', 'yemu', 'zhanqian', 'lvji', 'yinyan', 'yubai', 'camlabel', 'instant', 'realinstant',
     // 照片内 · 画面内文字/印记
-    'lglass', 'signature', 'onestamp', 'footer', 'credits',
+    'lglass', 'signature', 'onestamp', 'footer', 'credits', 'frameless',
     // 拍立得
     'classic', 'wide', 'mini', 'square', 'polaroid',
     // 胶片
@@ -85,6 +85,10 @@
     whitebar: {
       id: 'whitebar', name: '经典白栏', en: 'WHITE BAR', group: 'outside',
       paper: '#ffffff', margin: 0.06, top: 0.06, bottom: 0.265, radius: 0.008, grain: 0.14, typeScale: 0.98, accent: '#1f1f1f'
+    },
+    bottombar: {
+      id: 'bottombar', name: '底栏参数', en: 'CAPTION BAR', group: 'outside',
+      paper: '#ffffff', margin: 0.024, top: 0.024, bottom: 0.145, radius: 0.004, grain: 0.1, typeScale: 0.86, accent: '#1f1f1f'
     },
     liubai: {
       id: 'liubai', name: '留白', en: 'NEGATIVE SPACE', group: 'outside',
@@ -173,6 +177,12 @@
       paper: '#f7f6f2', margin: 0.045, top: 0.045, bottom: 0.06, radius: 0.028, grain: 0.12, typeScale: 0.84, accent: '#6c6c6c',
       layout: { zone: 'inside', markIn: 'row', textIn: 'split', hPos: 0, vPos: 92 },
       wm: { style: 'journal', protect: 'glass' }
+    },
+    frameless: {
+      id: 'frameless', name: '无框参数', en: 'FULL BLEED', group: 'inside',
+      paper: '#101214', margin: 0, top: 0, bottom: 0, radius: 0, grain: 0, typeScale: 1.28, accent: '#ffffff',
+      layout: { zone: 'inside', markIn: 'none', textIn: 'simple-left', hPos: 0, vPos: 100 },
+      wm: { style: 'editorial', protect: 'shadow' }
     },
 
     /* ---------- 拍立得 ---------- */
@@ -516,7 +526,7 @@
 
   function getTopRatio(f) {
     var t = f && typeof f.top === 'number' && isFinite(f.top) ? f.top : (f ? f.margin : 0.064);
-    return clamp(t, 0.02, 0.2);
+    return clamp(t, 0, 0.2);
   }
 
   function frameShape(f) {
@@ -528,9 +538,25 @@
     var f = state.frame;
     if (frameShape(f) === 'circle') return 1;
     var A = getApertureAspect(state);
-    var m = clamp(f.margin, 0.02, 0.2);
+    var m = clamp(f.margin, 0, 0.2);
     var t = getTopRatio(f);
     return t + m + f.bottom + (1 - 2 * m) / A;
+  }
+
+  /* ---------------- 模糊背景（相纸外一圈模糊照片衬底） ---------------- */
+
+  var BLUR_PAD = 0.085; // 外扩边距，以相纸宽度 Wf 为单位
+
+  function blurActive(state) {
+    var f = state && state.frame;
+    return !!(f && f.blurBg && frameShape(f) !== 'square');
+  }
+
+  /** 成片整体（含模糊背景外扩）的高宽比；未开启模糊背景时就是相纸比例 */
+  function getSceneRatio(state) {
+    var hr = getHeightRatio(state);
+    if (!blurActive(state)) return hr;
+    return (hr + BLUR_PAD * 2) / (1 + BLUR_PAD * 2);
   }
 
   function getGeometry(state, Wf) {
@@ -1499,25 +1525,38 @@
 
   /* ---------------- 画框：新形状 / 模糊背景 / 纸质纹路 ---------------- */
 
+  /** 把照片居中裁切铺满矩形并做模糊（先缩到很小再放大，得到柔和虚化） */
+  function drawBlurCover(ctx, img, x, y, w, h, scrim, sw) {
+    if (!img || w <= 1 || h <= 1) return;
+    sw = sw || 20;
+    var sh = Math.max(6, Math.round(sw * h / w));
+    var c = document.createElement('canvas');
+    c.width = sw; c.height = sh;
+    var bx = c.getContext('2d');
+    if (!bx) return;
+    var ir = img.width / img.height, cr = sw / sh;
+    var dw = ir > cr ? sh * ir : sw, dh = ir > cr ? sh : sw / ir;
+    bx.imageSmoothingEnabled = true;
+    try { bx.imageSmoothingQuality = 'high'; } catch (e) { /* ignore */ }
+    bx.drawImage(img, (sw - dw) / 2, (sh - dh) / 2, dw, dh);
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    try { ctx.imageSmoothingQuality = 'high'; } catch (e) { /* ignore */ }
+    ctx.drawImage(c, x, y, w, h);
+    if (scrim > 0) {
+      ctx.fillStyle = 'rgba(10, 13, 20, ' + scrim + ')';
+      ctx.fillRect(x, y, w, h);
+    }
+    ctx.restore();
+  }
+
   function drawBlurBackdrop(ctx, state, g) {
     var img = state.photo && state.photo.img;
     if (!img) return;
-    var W = g.Wf, H = g.Hf;
-    var sw = 28;
-    var sh = Math.max(8, Math.round(sw * H / W));
-    var c = document.createElement('canvas');
-    c.width = sw; c.height = sh;
-    var x = c.getContext('2d');
-    if (!x) return;
-    var ir = img.width / img.height, cr = sw / sh;
-    var dw = ir > cr ? sh * ir : sw, dh = ir > cr ? sh : sw / ir;
-    x.drawImage(img, (sw - dw) / 2, (sh - dh) / 2, dw, dh);
+    drawBlurCover(ctx, img, 0, 0, g.Wf, g.Hf, 0, 20);
     ctx.save();
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(c, 0, 0, W, H);
-    ctx.fillStyle = 'rgba(255,255,255,0.30)';
-    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = 'rgba(255,255,255,0.14)';
+    ctx.fillRect(0, 0, g.Wf, g.Hf);
     ctx.restore();
   }
 
@@ -1908,6 +1947,59 @@
     return g;
   }
 
+  /**
+   * 整幅构图：开启「模糊背景」时，相纸居中浮在一整幅模糊照片衬底上。
+   * 预览与导出共用，因此导出的成片自带这圈模糊背景边框。
+   */
+  function drawBlurScene(ctx, state, W) {
+    var Wf = W / (1 + BLUR_PAD * 2);
+    var g0 = getGeometry(state, Wf);
+    var pad = BLUR_PAD * Wf;
+    var outerW = Wf + pad * 2;
+    var outerH = g0.Hf + pad * 2;
+    var outerR = Math.min(outerW, outerH) * 0.05;
+    var img = state.photo && state.photo.img;
+
+    ctx.save();
+    roundRectPath(ctx, 0, 0, outerW, outerH, outerR);
+    ctx.clip();
+    if (img) {
+      drawBlurCover(ctx, img, 0, 0, outerW, outerH, 0.30, 16);
+      var vg = ctx.createRadialGradient(outerW / 2, outerH / 2, Math.min(outerW, outerH) * 0.34, outerW / 2, outerH / 2, Math.max(outerW, outerH) * 0.74);
+      vg.addColorStop(0, 'rgba(0,0,0,0)');
+      vg.addColorStop(1, 'rgba(0,0,0,0.30)');
+      ctx.fillStyle = vg;
+      ctx.fillRect(0, 0, outerW, outerH);
+    } else {
+      ctx.fillStyle = '#1a1d22';
+      ctx.fillRect(0, 0, outerW, outerH);
+    }
+    ctx.restore();
+
+    // 相纸在模糊衬底上的柔和投影
+    ctx.save();
+    ctx.translate(pad, pad);
+    ctx.shadowColor = 'rgba(4, 7, 12, 0.55)';
+    ctx.shadowBlur = 0.055 * Wf;
+    ctx.shadowOffsetY = 0.018 * Wf;
+    ctx.fillStyle = 'rgba(18, 20, 24, 0.94)';
+    roundRectPath(ctx, 0, 0, Wf, g0.Hf, g0.frameRadius);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    ctx.translate(pad, pad);
+    drawFrame(ctx, state, Wf);
+    ctx.restore();
+
+    return { width: outerW, height: outerH };
+  }
+
+  function drawScene(ctx, state, W) {
+    if (!blurActive(state)) return drawFrame(ctx, state, W);
+    return drawBlurScene(ctx, state, W);
+  }
+
   /* ---------------- 导出 ---------------- */
 
   /**
@@ -1915,7 +2007,7 @@
    * 长边即所选输出清晰度；PNG 的圆角外侧保持透明，JPG 用相纸底色填平圆角。
    */
   function computeDims(state, longEdge, format, bg) {
-    var hr = getHeightRatio(state);
+    var hr = getSceneRatio(state);
     var Wf = longEdge / Math.max(1, hr);
     var W = Math.max(1, Math.round(Wf));
     Wf = W;
@@ -1933,7 +2025,6 @@
     var d = computeDims(state, longEdge, format, bg);
     var W = d.width;
     var H = d.height;
-    var Wf = d.Wf;
     var canvas = document.createElement('canvas');
     canvas.width = W;
     canvas.height = H;
@@ -1947,12 +2038,13 @@
       var deco = frameDeco(state) || {};
       var a = (typeof f.alpha === 'number' && isFinite(f.alpha)) ? f.alpha : 1;
       var mat = (f.paper || '#f7f2e8');
-      if (deco.perforate || deco.holo || a < 0.985) mat = '#e9e3d7';
+      if (blurActive(state)) mat = '#15181d';
+      else if (deco.perforate || deco.holo || a < 0.985) mat = '#e9e3d7';
       ctx.fillStyle = mat;
       ctx.fillRect(0, 0, W, H);
     }
 
-    drawFrame(ctx, state, Wf);
+    drawScene(ctx, state, W);
 
     return { canvas: canvas, width: W, height: H, format: format === 'jpeg' ? 'jpeg' : 'png', bg: d.useBg };
   }
@@ -2012,9 +2104,13 @@
   global.JY.RES_OPTIONS = RES_OPTIONS;
   global.JY.getApertureAspect = getApertureAspect;
   global.JY.getHeightRatio = getHeightRatio;
+  global.JY.getSceneRatio = getSceneRatio;
+  global.JY.blurActive = blurActive;
+  global.JY.BLUR_PAD = BLUR_PAD;
   global.JY.getGeometry = getGeometry;
   global.JY.computePlacement = computePlacement;
   global.JY.drawFrame = drawFrame;
+  global.JY.drawScene = drawScene;
   global.JY.estimateDims = estimateDims;
   global.JY.renderExport = renderExport;
   global.JY.exportFrame = exportFrame;

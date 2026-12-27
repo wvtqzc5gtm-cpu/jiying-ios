@@ -4874,3 +4874,150 @@ button:focus-visible, input:focus-visible, label:focus-within {
   .pchip { height: 30px; padding: 0 11px; font-size: 11.5px; }
   .pos-btn { height: 30px; font-size: 11px; }
 }
+
+/* =====================================================================
+   LINKS 4.3 · 初始简洁界面（只看预览 + 底部菜单）/ 空白相纸 / 字体合并
+   ===================================================================== */
+
+/* 还没选照片时：顶部只留品牌胶囊，隐藏存模板与撤销 */
+.app:not(.has-photo) .top-save,
+.app:not(.has-photo) #undoBtn { display: none; }
+
+/* ---------- 空白相纸（初始引导，点它选照片） ---------- */
+.empty-state { max-width: 380px; padding: 0 10px; }
+
+.blank-shot {
+  display: flex;
+  flex-direction: column;
+  width: min(62vw, 232px);
+  padding: 6% 6% 0;
+  border: 0;
+  border-radius: 3px;
+  background: #fcfbf8;
+  color: inherit;
+  text-align: left;
+  box-shadow: 0 24px 48px -18px rgba(24, 34, 48, 0.34), 0 4px 12px rgba(24, 34, 48, 0.12), 0 0 0 0.5px rgba(20, 24, 30, 0.06);
+  transition: transform 0.22s cubic-bezier(0.22, 0.75, 0.22, 1), box-shadow 0.22s;
+  cursor: pointer;
+}
+.blank-shot:hover { transform: translateY(-3px); box-shadow: 0 30px 54px -18px rgba(24, 34, 48, 0.38), 0 6px 14px rgba(24, 34, 48, 0.12), 0 0 0 0.5px rgba(20, 24, 30, 0.06); }
+.blank-shot:active { transform: scale(0.985); }
+
+.blank-aperture {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  width: 100%;
+  aspect-ratio: 4 / 4.6;
+  border-radius: 1px;
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgba(255, 255, 255, 0.82), rgba(255, 255, 255, 0) 60%),
+    #eceef1;
+  color: #9aa1aa;
+}
+.blank-icon { display: grid; place-items: center; opacity: 0.82; }
+.blank-hint { font-size: 12px; font-weight: 600; letter-spacing: 0.04em; color: #959ca6; }
+
+.blank-caption {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 9% 4% 9.5%;
+}
+.blank-brand { font-size: 8.5px; font-weight: 700; letter-spacing: 0.2em; color: #9a9fa7; }
+.blank-model { font-family: var(--font-serif, Georgia, "Songti SC", serif); font-size: 23px; font-weight: 700; letter-spacing: 0.01em; line-height: 1.15; color: #262a30; }
+.blank-specs { font-size: 9.5px; font-weight: 500; letter-spacing: 0.04em; color: #8a919b; white-space: nowrap; }
+
+.empty-state .empty-samples { margin-top: 18px; margin-bottom: 8px; font-size: 11px; }
+.empty-state .empty-foot { display: block; font-size: 10px; }
+
+/* ---------- 样式：字体合并 ---------- */
+.wm-sliders { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
+
+.font-split-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  margin-top: 9px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: #eef1f5;
+  color: #565d67;
+  font-size: 11.5px;
+  font-weight: 650;
+  transition: background 0.15s, color 0.15s;
+}
+.font-split-toggle::after {
+  content: "";
+  width: 5px;
+  height: 5px;
+  margin-top: -2px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg);
+  transition: transform 0.16s;
+  opacity: 0.7;
+}
+.font-split-toggle:hover { background: #e5e9ef; color: #17191d; }
+.font-split-toggle.is-split { background: #e8ecf2; color: #1b1f26; }
+.font-split-toggle.is-open::after { margin-top: 3px; transform: rotate(-135deg); }
+.font-split { margin-top: 12px; padding: 12px 12px 4px; border-radius: 14px; background: rgba(255, 255, 255, 0.66); }
+.font-split[hidden] { display: none; }
+.font-split .sub-label { margin-bottom: 6px; }
+.font-split .font-grid { margin-bottom: 10px; }
+
+/* ---------- 移动端底部面板：收起（只看预览 + 底部菜单）/ 展开 / 到顶 ---------- */
+@media (max-width: 900px) and (min-height: 541px) {
+  .app.is-sheet-closed { position: relative; }
+  .app.is-sheet-closed .stage,
+  .app.is-sheet-closed.is-portrait .stage {
+    height: 100dvh;
+    min-height: 0;
+    max-height: none;
+  }
+  .app.is-sheet-closed .stage-center {
+    inset: calc(66px + env(safe-area-inset-top)) 20px calc(108px + env(safe-area-inset-bottom));
+  }
+  .app.is-sheet-closed .zoom-bar { bottom: calc(96px + env(safe-area-inset-bottom)); }
+  .app.is-sheet-closed .stage-hint { display: none; }
+
+  .app.is-sheet-closed .panel {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    top: auto;
+    z-index: 40;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    margin: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    overflow: visible;
+    pointer-events: none;
+    flex: none;
+  }
+  .app.is-sheet-closed .sheet-handle,
+  .app.is-sheet-closed .tab-scroll,
+  .app.is-sheet-closed .photo-strip,
+  .app.is-sheet-closed .brandbar { display: none; }
+  .app.is-sheet-closed .dock {
+    background: transparent;
+    padding: 8px 16px calc(14px + env(safe-area-inset-bottom));
+  }
+  .app.is-sheet-closed .dock .tabs,
+  .app.is-sheet-closed .dock-export { pointer-events: auto; }
+  /* 面板收起时没有“当前打开的标签”，菜单统一为普通态，画面更干净 */
+  .app.is-sheet-closed .dock .tab.is-active {
+    background: transparent;
+    color: #1b1e23;
+    box-shadow: none;
+  }
+}
